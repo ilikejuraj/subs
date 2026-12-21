@@ -14,8 +14,8 @@ permissions:
   contents: read
 
 env:
-  VERCEL_ORG_ID: team_ZcAE2CQTyScjtk9LNhnvK9EK
-  VERCEL_PROJECT_ID: prj_7kliuZ6ReYyKKKyvb8RM3pFy28SG
+  VERCEL_ORG_ID: team_tlsCY5Kc7Q7Yu4t00SZpJ0GI
+  VERCEL_PROJECT_ID: prj_yyPlsKpZPrckA3F5KvlEyH6EcCri
 
 jobs:
   deploy:
