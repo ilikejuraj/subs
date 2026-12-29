@@ -46,7 +46,7 @@ jobs:
         run: npm run build
 
       - name: Install Vercel CLI
-        run: npm install --global vercel@59.16.0
+        run: npm install --global vercel@69.10.0
 
       - name: Pull Vercel project settings
         run: vercel pull --yes --environment=production --token="${{ secrets.VERCEL_TOKEN }}"

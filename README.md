@@ -8,7 +8,7 @@ Subs provides a simple dashboard for tracking active and cancelled subscriptions
 
 ### Requirements
 
-- Python 3.14+ and uv
+- Python 3.15+ and uv
 - Node.js and npm
 - PostgreSQL
 

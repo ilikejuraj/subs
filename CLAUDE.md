@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Subs is a personal, single-user subscription tracker: a server-rendered Flask app (Python 3.14+, uv) on PostgreSQL, with a small Vite/Tailwind/daisyUI frontend, deployed to Vercel.
+Subs is a personal, single-user subscription tracker: a server-rendered Flask app (Python 3.15+, uv) on PostgreSQL, with a small Vite/Tailwind/daisyUI frontend, deployed to Vercel.
 
 ## Commands
 
