@@ -1,0 +1,96 @@
+---
+name: verify-subs
+description: Launch and drive the real Subs web app (Flask, Vite, PostgreSQL) in a disposable local instance and capture proof. Use to verify a change to login, the dashboard, the subscription editor, deletion, the calendar feed, migrations or frontend assets, beyond what the database-free pytest suite covers.
+---
+
+# Verify Subs
+
+Everything goes through one executable. Run it from the repo root:
+
+```bash
+S=.claude/skills/verify-subs/scripts/control-subs
+$S --help
+```
+
+It is a self-contained `uv` script. PostgreSQL 16 and Playwright come from its inline dependencies, not from the project's. It needs `uv`, network access on first use, and Node 24 (directly or through `mise`).
+
+**Never verify with a plain `flask run`.** The checkout's `.env` can point at the real remote database. `control-subs` replaces every setting with disposable values and refuses to launch if `.env` or `.env.example` contains a key it does not know. If that happens, add a disposable value to `app_env()` in the script.
+
+## Launch
+
+```bash
+$S launch           # migrated and seeded
+$S launch --empty   # migrated, no subscriptions
+```
+
+`launch` returns only when the app is usable: database created, all migrations applied, data seeded, Flask, Vite and headless Chromium answering, and the login page loaded. It prints `ready: http://localhost:<port>`, the passphrase, and the evidence directory. If it fails, it stops what it started and prints the failing log. The first run also downloads Chromium to Playwright's user cache.
+
+- Flask runs without a reloader. After changing Python, templates or migrations, run `cleanup` and `launch` again. Vite serves JS and CSS changes live; reload with `goto`.
+- One instance per checkout. A second `launch` is refused, so do not drive an instance another agent is using. Separate worktrees can run at the same time, and a developer's own servers on 5000 and 5173 do not conflict.
+
+The seed (`scripts/seed.sql`):
+
+| Service | Category | Schedule | Cost | State |
+| --- | --- | --- | --- | --- |
+| Netflix | Entertainment | monthly from 31 Jan 2026 | 12.90€ | active, has a URL |
+| Cloud Storage | Essential | yearly from 15 Mar 2025, offset +3 days | 120.00€ | active |
+| Course Platform | Professional | every 2 weeks from 5 Jan 2026 | 10.00€ | active |
+| Print Magazine | Entertainment | monthly from 1 Jun 2025 | 7.50€ | cancelled, ends 20 days after launch |
+
+## Doctor
+
+```bash
+$S doctor
+```
+
+Read-only. Run it after `launch` and whenever something looks wrong. It checks that our processes own their ports, that the commit and server code match what was launched, that Flask is connected to the disposable database, and that the browser loads assets from our Vite. It also reports the current page and whether the browser is logged in. Any `FAIL` exits 1: run `cleanup`, then `launch`.
+
+## Drive
+
+Page state persists between commands. Each command exits 1 on failure and prints browser console errors.
+
+```bash
+$S login                                                  # through the real login form
+$S goto /                                                 # also: back, press Escape
+$S click --role button --name "Edit Netflix"              # exact name unless --loose
+$S click --css '#save-subscription' --then-text "was updated."
+$S fill --label Cost --within '#subscription-editor' --value 9.99
+$S select --label Status --within '#subscription-editor' --value false
+$S check --text '44.57€'                                  # or --absent, --disabled, --value V
+$S rows                                                   # visible subscriptions in display order
+$S resize 600 900                                         # card layout is below 1024 px
+$S clipboard
+$S feed                                                   # fetch the calendar without a session
+$S sql "SELECT service, active, end_date FROM subscriptions"   # read-only session
+```
+
+Targets are `--role`/`--name`, `--label`, `--text` or `--css`, optionally scoped with `--within`. Scope editor fields to `#subscription-editor`. Use `--then-text` for flash messages: they disappear after 2.5 seconds.
+
+Pick recipes from [the feature map](features/README.md).
+
+## Evidence
+
+```bash
+$S proof edit-saved          # edit-saved.png and edit-saved.aria.txt, with URL and commit
+$S feed --save feed-after    # feed-after.ics
+$S sql "SELECT ..." --save row-after
+```
+
+Files go to `tmp/verify-subs/<timestamp>/` in the repo (gitignored). `transcript.log` there records every command with its output and exit code.
+
+A proof must:
+
+- use the real user path: click and type, never insert rows or call services to reach the state being proved;
+- show the action and the resulting state (the transcript plus `proof`);
+- confirm mutations a second way, with `sql` after the UI reports success, and `feed` when dates or status changed;
+- mock nothing. No external service is involved.
+
+Not covered here: production asset URLs, secure cookies, the Vercel build, and the Vercel Firewall login limit. Report those as unverified.
+
+## Cleanup
+
+```bash
+$S cleanup
+```
+
+Stops only the process groups that `launch` recorded and deletes the scratch directory with its database. Evidence is kept. Always run it, including after a failed run. `cleanup` with nothing running is harmless.
