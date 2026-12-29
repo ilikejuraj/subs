@@ -1,0 +1,11 @@
+# yaml-language-server: $schema=https://www.coderabbit.ai/integrations/schema.v2.json
+reviews:
+  path_instructions:
+    - path: migrations/versions/**
+      instructions: >-
+        Production migrations are applied by hand, separately from the deployment. Flag changes that break the
+        currently deployed code, lose data, or change enum members without an explicit ALTER TYPE.
+    - path: src/subs/services/subscription.py
+      instructions: >-
+        Renewals must be computed from start_date plus n intervals, never from the previous renewal. Use local_today()
+        with the configured timezone, not date.today().

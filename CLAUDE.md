@@ -59,7 +59,7 @@ Normalized monthly/yearly costs are exact `Fraction`s; rounding happens only on 
 Tests do not need a database. The `repository` fixture in `tests/conftest.py` monkeypatches the repository functions and `db.session.commit`/`rollback` with an in-memory list, while routes, forms, and services run for real. Consequences:
 
 - Call repository functions through the module (`subscription_repository.x()`). A name imported directly must also be patched separately, as is done for `services/calendar.py`. New repository functions need a patch too.
-- Queries, constraints, and migrations are not covered by the test suite.
+- Queries and constraints are not covered by the test suite. CI only checks that migrations apply and match the models. Use the `verify-subs` skill to exercise the app against a real database.
 
 ## Migrations
 
@@ -67,6 +67,8 @@ Enums are native PostgreSQL types storing the enum *values*. Changing a member n
 
 ## Deployment
 
-Pushing to `main` deploys to production through `.github/workflows/deploy.yml` (Vercel's own Git deployments are disabled). The workflow has no test or migration step.
+Pushing to `main` deploys to production through `.github/workflows/deploy.yml` (Vercel's own Git deployments are disabled). It runs `ci.yml` first, the same checks pull requests get: lint, format, types, tests, migrations against an empty database, model drift (`flask db check`) and the frontend build. Production migrations are not applied automatically.
 
-Login rate limiting is not in the app; it is a Vercel Firewall rule configured in the dashboard (see README).
+`main` only accepts squash-merged pull requests with a passing `check` job.
+
+Login rate limiting is not in the app; it is a Vercel Firewall rule on `POST /login`, configured in the dashboard.
