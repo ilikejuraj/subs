@@ -8,7 +8,8 @@ on:
 
 concurrency:
   group: vercel-production
-  cancel-in-progress: true
+  # Never interrupt a run between its migration and its deployment.
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -18,26 +19,30 @@ env:
   VERCEL_PROJECT_ID: prj_yyPlsKpZPrckA3F5KvlEyH6EcCri
 
 jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
   deploy:
+    needs: ci
     runs-on: ubuntu-latest
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version-file: .node-version
           cache: npm
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version-file: .python-version
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v6
+        uses: astral-sh/setup-uv@v10.4.2
 
       - name: Install frontend dependencies
         run: npm ci
@@ -46,13 +51,24 @@ jobs:
         run: npm run build
 
       - name: Install Vercel CLI
-        run: npm install --global vercel@59.16.0
+        run: npm install --global vercel@69.10.0
 
       - name: Pull Vercel project settings
         run: vercel pull --yes --environment=production --token="${{ secrets.VERCEL_TOKEN }}"
 
       - name: Build Vercel output
         run: vercel build --prod --token="${{ secrets.VERCEL_TOKEN }}"
+
+      - name: Apply production migrations
+        run: uv run --locked --no-dev flask --app app db upgrade
+        env:
+          APP_ENV: production
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+          # Required by create_app() but not used by migrations.
+          SECRET_KEY: migration-only-value-of-at-least-32-characters
+          PASSPHRASE_HASH: unused$unused$unused
+          CALENDAR_FEED_TOKEN: migration-only-value-of-at-least-32-characters
+          TIMEZONE: Europe/Bratislava
 
       - name: Deploy prebuilt output
         run: vercel deploy --prebuilt --prod --token="${{ secrets.VERCEL_TOKEN }}"

@@ -1,0 +1,660 @@
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.15,<3.16"
+# dependencies = ["playwright==1.66.1", "pixeltable-pgserver==0.7.2"]
+# ///
+"""Launch and drive a disposable Subs instance. See ../SKILL.md."""
+
+import argparse
+import contextlib
+import hashlib
+import importlib.util
+import json
+import os
+import re
+import secrets
+import shlex
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from playwright.sync_api import Error as PlaywrightError
+from playwright.sync_api import Locator, Page, expect, sync_playwright
+
+REPO = Path(__file__).resolve().parents[4]
+SEED = Path(__file__).resolve().parent / "seed.sql"
+# Outside the repo so Vite and git never see it; one instance per checkout.
+RUN = Path("/tmp") / f"verify-subs-{os.getuid()}-{hashlib.sha256(str(REPO).encode()).hexdigest()[:10]}"
+STATE = RUN / "state.json"
+EVIDENCE_ROOT = REPO / "tmp" / "verify-subs"
+
+PASSPHRASE = "verify subs passphrase"
+DB_NAME = "subs_verify"
+APP_NAME = "subs-verify-flask"
+# The app hardcodes this origin for development assets; Chromium remaps it to our Vite port.
+VITE_ORIGIN = "http://localhost:5173"
+TIMEOUT_MS = 7000
+
+
+class Failure(Exception):
+    pass
+
+
+def pg_bin(name: str) -> str:
+    package = Path(importlib.util.find_spec("pixeltable_pgserver").origin).parent
+    return str(package / "pginstall" / "bin" / name)
+
+
+def free_port() -> int:
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+def base_env() -> dict[str, str]:
+    """The caller's environment without anything that could redirect the app or psql."""
+    names = env_file_keys() | {"DATABASE_URL"}
+    return {
+        key: value
+        for key, value in os.environ.items()
+        if key not in names and not key.startswith(("PG", "FLASK_", "VIRTUAL_ENV"))
+    }
+
+
+def env_file_keys() -> set[str]:
+    keys = set()
+    for name in (".env", ".env.example"):
+        path = REPO / name
+        if path.exists():
+            keys |= set(re.findall(r"^\s*(?:export\s+)?([A-Za-z_]\w*)\s*=", path.read_text(), re.MULTILINE))
+    return keys
+
+
+def app_env(pg_port: int, pg_password: str) -> dict[str, str]:
+    salt = secrets.token_hex(8)
+    digest = hashlib.pbkdf2_hmac("sha256", PASSPHRASE.encode(), salt.encode(), 1000).hex()
+    values = {
+        "APP_ENV": "development",
+        "DATABASE_URL": f"postgresql://verify:{pg_password}@127.0.0.1:{pg_port}/{DB_NAME}?application_name={APP_NAME}",
+        "SECRET_KEY": secrets.token_hex(32),
+        "PASSPHRASE_HASH": f"pbkdf2:sha256:1000${salt}${digest}",
+        "CALENDAR_FEED_TOKEN": secrets.token_hex(24),
+        "TIMEZONE": "Europe/Bratislava",
+    }
+    # load_dotenv() fills in any variable we leave unset, so a new key could leak in from the real .env.
+    unknown = env_file_keys() - values.keys()
+    if unknown:
+        raise Failure(f"set disposable values for {sorted(unknown)} in app_env() before launching")
+    return values
+
+
+def node_prefix() -> list[str]:
+    if (
+        shutil.which("node")
+        and subprocess.run(["node", "--version"], capture_output=True, cwd=REPO, check=False).returncode == 0
+    ):
+        return []
+    if shutil.which("mise"):
+        return ["mise", "x", "node@24", "--"]
+    raise Failure("node is not runnable; install Node 24")
+
+
+# --- processes -------------------------------------------------------------
+
+
+def started_at(pid: int) -> str:
+    return subprocess.run(
+        ["ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True, check=False
+    ).stdout.strip()
+
+
+def spawn(state: dict, name: str, command: list[str], env: dict[str, str]) -> None:
+    with (RUN / f"{name}.log").open("w") as log:
+        process = subprocess.Popen(
+            command, cwd=REPO, env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True
+        )
+    state["processes"][name] = {"pid": process.pid, "started": started_at(process.pid)}
+    save_state(state)
+
+
+def is_ours(process: dict) -> bool:
+    return bool(process["started"]) and started_at(process["pid"]) == process["started"]
+
+
+def owns_port(process: dict, port: int) -> bool:
+    found = subprocess.run(
+        ["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN", "-t"], capture_output=True, text=True, check=False
+    )
+    pids = [int(pid) for pid in found.stdout.split()]
+    return bool(pids) and all(os.getpgid(pid) == process["pid"] for pid in pids)
+
+
+def save_state(state: dict) -> None:
+    STATE.write_text(json.dumps(state, indent=2))
+    STATE.chmod(0o600)
+
+
+def load_state() -> dict:
+    if not STATE.exists():
+        raise Failure("no instance for this checkout; run `launch` first")
+    return json.loads(STATE.read_text())
+
+
+def tail(name: str) -> str:
+    return "\n".join((RUN / f"{name}.log").read_text().splitlines()[-15:])
+
+
+def wait_until(state: dict, name: str, ready, seconds: float = 30) -> None:
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if ready():
+            return
+        if not is_ours(state["processes"][name]):
+            break
+        time.sleep(0.1)
+    raise Failure(f"{name} did not become ready:\n{tail(name)}")
+
+
+def http_status(url: str) -> int:
+    try:
+        with urllib.request.urlopen(url, timeout=5) as response:
+            return response.status
+    except urllib.error.HTTPError as error:
+        return error.code
+    except OSError:
+        return 0
+
+
+def checked(command: list[str], **kwargs) -> str:
+    result = subprocess.run(command, capture_output=True, text=True, **kwargs, check=False)
+    if result.returncode:
+        raise Failure(f"{Path(command[0]).name} failed:\n{result.stdout[-1500:]}{result.stderr[-2500:]}")
+    return result.stdout
+
+
+def pg_client_env(state: dict) -> dict[str, str]:
+    return base_env() | {"PGPASSWORD": state["pg_password"]}
+
+
+def psql(state: dict, *arguments: str, read_only: bool = True) -> str:
+    env = pg_client_env(state)
+    if read_only:
+        env["PGOPTIONS"] = "-c default_transaction_read_only=on"
+    url = f"postgresql://verify@127.0.0.1:{state['pg_port']}/{DB_NAME}?application_name=subs-verify-psql"
+    return checked([pg_bin("psql"), "-X", "-v", "ON_ERROR_STOP=1", url, *arguments], env=env)
+
+
+# --- lifecycle -------------------------------------------------------------
+
+
+def launch(args: argparse.Namespace) -> None:
+    if STATE.exists():
+        raise Failure(f"an instance already exists for this checkout ({RUN}); run `doctor` or `cleanup`")
+    RUN.mkdir(mode=0o700, exist_ok=True)
+    state = {
+        "processes": {},
+        "pg_port": free_port(),
+        "pg_password": secrets.token_hex(24),
+        "flask_port": free_port(),
+        "vite_port": free_port(),
+        "evidence": str(EVIDENCE_ROOT / time.strftime("%Y%m%d-%H%M%S")),
+        "head": checked(["git", "rev-parse", "--short", "HEAD"], cwd=REPO).strip(),
+        "launched": time.time(),
+    }
+    save_state(state)
+    try:
+        start(state, seed=not args.empty)
+    except BaseException:
+        stop(state, keep_logs=True)
+        raise
+    Path(state["evidence"]).mkdir(parents=True)
+    print(f"ready: {state['url']}  (commit {state['head']}, {'empty' if args.empty else 'seeded'} database)")
+    print(f"passphrase: {PASSPHRASE}")
+    print(f"evidence: {state['evidence']}")
+
+
+def start(state: dict, *, seed: bool) -> None:
+    config = app_env(state["pg_port"], state["pg_password"])
+    env = base_env() | config | {"FLASK_SKIP_DOTENV": "1", "PYTHONUNBUFFERED": "1"}
+    state["url"] = f"http://localhost:{state['flask_port']}"
+    state["feed_path"] = f"/calendar/{config['CALENDAR_FEED_TOKEN']}.ics"
+    node = node_prefix()
+
+    def install_node_modules() -> None:
+        if not (REPO / "node_modules/.bin/vite").exists():
+            checked([*node, "npm", "ci"], cwd=REPO, env=base_env())
+
+    def init_database() -> None:
+        password_file = RUN / "pg-password"
+        password_file.write_text(state["pg_password"])
+        options = ["-U", "verify", "-A", "scram-sha-256", f"--pwfile={password_file}", "-E", "UTF8", "--no-sync"]
+        checked([pg_bin("initdb"), "-D", str(RUN / "pg"), *options])
+
+    def install_browser() -> str:
+        with sync_playwright() as playwright:
+            path = playwright.chromium.executable_path
+        if not Path(path).exists():
+            checked([sys.executable, "-m", "playwright", "install", "chromium", "--no-shell"])
+        return path
+
+    with ThreadPoolExecutor() as pool:
+        jobs = [
+            pool.submit(install_node_modules),
+            pool.submit(init_database),
+            pool.submit(checked, ["uv", "sync", "--locked"], cwd=REPO, env=base_env()),
+        ]
+        browser = pool.submit(install_browser)
+        for job in jobs:
+            job.result()
+        chromium = browser.result()
+
+    postgres_options = ["-c", "listen_addresses=127.0.0.1", "-c", "unix_socket_directories=", "-c", "fsync=off"]
+    spawn(
+        state,
+        "postgres",
+        [pg_bin("postgres"), "-D", str(RUN / "pg"), "-p", str(state["pg_port"]), *postgres_options],
+        base_env(),
+    )
+    vite = [*node, "node", "node_modules/vite/bin/vite.js", "--host", "127.0.0.1", "--strictPort"]
+    spawn(state, "vite", [*vite, "--port", str(state["vite_port"])], base_env())
+    spawn(
+        state,
+        "chromium",
+        [
+            chromium,
+            "--headless=new",
+            "--remote-debugging-port=0",
+            f"--user-data-dir={RUN / 'chromium'}",
+            f"--host-resolver-rules=MAP localhost:5173 127.0.0.1:{state['vite_port']}",
+            "--window-size=1440,1100",
+            "--no-first-run",
+            "--no-default-browser-check",
+            "--use-mock-keychain",
+            "about:blank",
+        ],
+        base_env(),
+    )
+
+    ready_command = [pg_bin("pg_isready"), "-q", "-h", "127.0.0.1", "-p", str(state["pg_port"])]
+    wait_until(state, "postgres", lambda: subprocess.run(ready_command, check=False).returncode == 0)
+    checked(
+        [pg_bin("createdb"), "-h", "127.0.0.1", "-p", str(state["pg_port"]), "-U", "verify", DB_NAME],
+        env=pg_client_env(state),
+    )
+    checked(["uv", "run", "--no-sync", "flask", "--app", "app", "db", "upgrade"], cwd=REPO, env=env)
+    if seed:
+        psql(state, "-q", "-f", str(SEED), read_only=False)
+
+    flask = ["uv", "run", "--no-sync", "flask", "--app", "app", "run", "--port", str(state["flask_port"])]
+    spawn(state, "flask", flask, env)
+    wait_until(state, "flask", lambda: http_status(f"{state['url']}/login") == 200)
+    wait_until(state, "vite", lambda: http_status(f"http://127.0.0.1:{state['vite_port']}/assets/js/main.js") == 200)
+    port_file = RUN / "chromium" / "DevToolsActivePort"
+    wait_until(state, "chromium", lambda: port_file.exists() and len(port_file.read_text().splitlines()) > 1)
+    state["cdp_port"] = int(port_file.read_text().splitlines()[0])
+    save_state(state)
+    with browser_page(state) as page:
+        page.goto(f"{state['url']}/login", wait_until="networkidle")
+
+
+def stop(state: dict, *, keep_logs: bool = False) -> None:
+    ours = [process["pid"] for process in state["processes"].values() if is_ours(process)]
+    for signal_number in (signal.SIGTERM, signal.SIGKILL):
+        for pid in ours:
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.killpg(pid, signal_number)
+        deadline = time.monotonic() + 8
+        while time.monotonic() < deadline and any(group_alive(pid) for pid in ours):
+            time.sleep(0.1)
+        ours = [pid for pid in ours if group_alive(pid)]
+    if ours:
+        raise Failure(f"process groups still running: {ours}")
+    STATE.unlink(missing_ok=True)
+    if keep_logs:
+        print(f"startup failed; logs kept in {RUN}", file=sys.stderr)
+    else:
+        shutil.rmtree(RUN, ignore_errors=True)
+
+
+def group_alive(pid: int) -> bool:
+    found = subprocess.run(["ps", "-axo", "pgid=,stat="], capture_output=True, text=True, check=False).stdout
+    return any(line.split()[0] == str(pid) and "Z" not in line.split()[1] for line in found.splitlines())
+
+
+def cleanup(_args: argparse.Namespace) -> None:
+    if not STATE.exists():
+        shutil.rmtree(RUN, ignore_errors=True)
+        print("nothing running for this checkout")
+        return
+    state = load_state()
+    stop(state)
+    print(f"stopped; evidence kept in {state['evidence']}")
+
+
+def doctor(_args: argparse.Namespace) -> None:
+    state = load_state()
+    checks: list[tuple[str, bool, str]] = []
+    for name, port in (
+        ("postgres", "pg_port"),
+        ("flask", "flask_port"),
+        ("vite", "vite_port"),
+        ("chromium", "cdp_port"),
+    ):
+        process = state["processes"].get(name)
+        good = bool(process) and port in state and is_ours(process) and owns_port(process, state[port])
+        checks.append((f"{name} process owns port {state.get(port)}", good, "" if good else "relaunch"))
+
+    if all(good for _, good, _ in checks):
+        head = checked(["git", "rev-parse", "--short", "HEAD"], cwd=REPO).strip()
+        checks.append(("commit matches launch", head == state["head"], f"launched {state['head']}, now {head}"))
+        sources = [REPO / "app.py", *(REPO / "src").rglob("*.py"), *(REPO / "src").rglob("*.html")]
+        sources += (REPO / "migrations/versions").glob("*.py")
+        stale = [str(p.relative_to(REPO)) for p in sources if p.stat().st_mtime > state["launched"]]
+        checks.append(("server code unchanged since launch", not stale, ", ".join(stale)))
+
+        feed = http_status(state["url"] + state["feed_path"])
+        checks.append(("calendar feed answers", feed == 200, f"HTTP {feed}"))
+        connected = psql(
+            state, "-Atc", f"SELECT count(*) FROM pg_stat_activity WHERE application_name = '{APP_NAME}'"
+        ).strip()
+        checks.append(("Flask is connected to the disposable database", connected != "0", f"{connected} connections"))
+
+        with browser_page(state) as page:
+            probe = page.context.new_page()
+            response = probe.goto(f"{VITE_ORIGIN}/assets/js/theme.mjs")
+            port = (response.server_addr() or {}).get("port")
+            probe.close()
+            checks.append(("browser loads assets from our Vite", port == state["vite_port"], f"port {port}"))
+            home = page.context.request.get(state["url"] + "/", max_redirects=0)
+            print(f"info  page {page.url}, {'logged in' if home.status == 200 else 'logged out'}")
+
+    for label, good, detail in checks:
+        print(f"{'ok   ' if good else 'FAIL '} {label}{f' ({detail})' if detail else ''}")
+    if not all(good for _, good, _ in checks):
+        raise Failure("instance is not worth driving; run `cleanup` then `launch`")
+
+
+# --- browser ---------------------------------------------------------------
+
+
+class browser_page:
+    """Attach to the running browser for one command; page state persists between commands."""
+
+    def __init__(self, state: dict) -> None:
+        self.state = state
+
+    def __enter__(self) -> Page:
+        self.playwright = sync_playwright().start()
+        try:
+            browser = self.playwright.chromium.connect_over_cdp(f"http://127.0.0.1:{self.state['cdp_port']}")
+            context = browser.contexts[0]
+            context.grant_permissions(["clipboard-read", "clipboard-write"], origin=self.state["url"])
+            page = context.pages[0]
+        except BaseException:
+            self.playwright.stop()
+            raise
+        page.set_default_timeout(TIMEOUT_MS)
+        page.on("pageerror", lambda error: print(f"page error: {error}", file=sys.stderr))
+        page.on(
+            "console", lambda message: message.type == "error" and print(f"console: {message.text}", file=sys.stderr)
+        )
+        return page
+
+    def __exit__(self, *_exception) -> None:
+        self.playwright.stop()
+
+
+def find(page: Page, args: argparse.Namespace) -> Locator:
+    scope = page.locator(args.within) if args.within else page
+    exact = not args.loose
+    if args.role:
+        return scope.get_by_role(args.role, name=args.name, exact=exact) if args.name else scope.get_by_role(args.role)
+    if args.label:
+        return scope.get_by_label(args.label, exact=exact)
+    if args.text:
+        return scope.get_by_text(args.text, exact=exact).locator("visible=true")
+    if args.css:
+        return scope.locator(args.css)
+    raise Failure("choose a target with --role/--name, --label, --text or --css")
+
+
+def settle(page: Page, args: argparse.Namespace) -> None:
+    page.wait_for_load_state("networkidle")
+    if getattr(args, "then_text", None):
+        expect(page.get_by_text(args.then_text).locator("visible=true").first).to_be_visible(timeout=TIMEOUT_MS)
+        print(f"saw: {args.then_text}")
+    print(f"at: {page.url.removeprefix(load_state()['url'])}")
+
+
+def drive(action):
+    def command(args: argparse.Namespace) -> None:
+        with browser_page(load_state()) as page:
+            action(page, args)
+
+    return command
+
+
+@drive
+def login(page: Page, args: argparse.Namespace) -> None:
+    page.goto(f"{load_state()['url']}/login")
+    if page.url.endswith("/login"):
+        page.get_by_label("Passphrase").fill(PASSPHRASE)
+        page.locator('form [type="submit"]').click()
+    expect(page.get_by_role("heading", name="Subscription dashboard")).to_be_visible()
+    settle(page, args)
+
+
+@drive
+def goto(page: Page, args: argparse.Namespace) -> None:
+    response = page.goto(load_state()["url"] + args.path)
+    print(f"HTTP {response.status if response else 'none'}")
+    settle(page, args)
+
+
+@drive
+def back(page: Page, args: argparse.Namespace) -> None:
+    page.evaluate("history.back()")
+    page.wait_for_timeout(200)
+    settle(page, args)
+
+
+@drive
+def click(page: Page, args: argparse.Namespace) -> None:
+    find(page, args).click()
+    settle(page, args)
+
+
+@drive
+def fill(page: Page, args: argparse.Namespace) -> None:
+    find(page, args).fill(args.value)
+
+
+@drive
+def select(page: Page, args: argparse.Namespace) -> None:
+    find(page, args).select_option(args.value)
+
+
+@drive
+def press(page: Page, args: argparse.Namespace) -> None:
+    page.keyboard.press(args.key)
+    settle(page, args)
+
+
+@drive
+def check(page: Page, args: argparse.Namespace) -> None:
+    target = find(page, args)
+    if args.absent:
+        expect(target.locator("visible=true")).to_have_count(0, timeout=TIMEOUT_MS)
+    elif args.value is not None:
+        expect(target).to_have_value(args.value, timeout=TIMEOUT_MS)
+    elif args.disabled:
+        expect(target).to_be_disabled(timeout=TIMEOUT_MS)
+    else:
+        expect(target.locator("visible=true").first).to_be_visible(timeout=TIMEOUT_MS)
+    print("ok")
+
+
+@drive
+def rows(page: Page, _args: argparse.Namespace) -> None:
+    """Print the visible subscriptions in display order, from the table or the mobile cards."""
+    for item in page.locator("[data-subscription-id]").locator("visible=true").all():
+        print(" | ".join(part.strip() for part in item.inner_text().splitlines() if part.strip()))
+
+
+@drive
+def clipboard(page: Page, _args: argparse.Namespace) -> None:
+    print(page.evaluate("navigator.clipboard.readText()"))
+
+
+@drive
+def resize(page: Page, args: argparse.Namespace) -> None:
+    session = page.context.new_cdp_session(page)
+    window = session.send("Browser.getWindowForTarget")["windowId"]
+    session.send(
+        "Browser.setWindowBounds", {"windowId": window, "bounds": {"width": args.width, "height": args.height}}
+    )
+    page.wait_for_timeout(200)
+    print(f"viewport: {page.evaluate('innerWidth')}x{page.evaluate('innerHeight')}")
+
+
+@drive
+def proof(page: Page, args: argparse.Namespace) -> None:
+    state = load_state()
+    base = Path(state["evidence"]) / args.name
+    header = f"url: {page.url}\ntitle: {page.title()}\ncommit: {state['head']}\nviewport width: {page.evaluate('innerWidth')}\n\n"
+    base.with_suffix(".aria.txt").write_text(header + page.locator("body").aria_snapshot() + "\n")
+    page.screenshot(path=base.with_suffix(".png"))
+    print(f"saved: {base}.aria.txt\nsaved: {base}.png")
+
+
+# --- other surfaces --------------------------------------------------------
+
+
+def feed(args: argparse.Namespace) -> None:
+    state = load_state()
+    path = args.path or state["feed_path"]
+    try:
+        with urllib.request.urlopen(state["url"] + path, timeout=10) as response:
+            status, kind, body = response.status, response.headers["Content-Type"], response.read().decode()
+    except urllib.error.HTTPError as error:
+        status, kind, body = error.code, error.headers["Content-Type"], ""
+    print(f"HTTP {status} {kind}")
+    if status != args.expect_status:
+        raise Failure(f"expected HTTP {args.expect_status}")
+    if status != 200:
+        return
+    if args.save:
+        target = Path(state["evidence"]) / f"{args.save}.ics"
+        target.write_text(body)
+        print(f"saved: {target}")
+    unfolded = re.sub(r"\r?\n[ \t]", "", body)
+    for event in unfolded.split("BEGIN:VEVENT")[1:]:
+        fields = dict(line.split(":", 1) for line in event.splitlines() if ":" in line)
+        start = next(value for key, value in fields.items() if key.startswith("DTSTART"))
+        print(f"{start} {fields['SUMMARY']}")
+
+
+def sql(args: argparse.Namespace) -> None:
+    state = load_state()
+    output = psql(state, "-c", args.query)
+    print(output, end="")
+    if args.save:
+        target = Path(state["evidence"]) / f"{args.save}.sql.txt"
+        target.write_text(f"{args.query}\n\n{output}")
+        print(f"saved: {target}")
+
+
+# --- command line ----------------------------------------------------------
+
+
+def parse() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(prog="control-subs", description=__doc__)
+    commands = parser.add_subparsers(required=True, dest="command")
+
+    target = argparse.ArgumentParser(add_help=False)
+    target.add_argument("--role")
+    target.add_argument("--name")
+    target.add_argument("--label")
+    target.add_argument("--text")
+    target.add_argument("--css")
+    target.add_argument("--within", help="CSS scope, e.g. '#subscription-editor'")
+    target.add_argument("--loose", action="store_true", help="substring, case-insensitive name matching")
+    then = argparse.ArgumentParser(add_help=False)
+    then.add_argument("--then-text", help="wait for this visible text after the action")
+
+    def add(name: str, handler, *parents, **kwargs) -> argparse.ArgumentParser:
+        command = commands.add_parser(name, parents=list(parents), **kwargs)
+        command.set_defaults(handler=handler)
+        return command
+
+    add("launch", launch).add_argument("--empty", action="store_true", help="migrate but do not seed")
+    add("doctor", doctor)
+    add("cleanup", cleanup)
+    add("login", login)
+    add("goto", goto, then).add_argument("path")
+    add("back", back, then)
+    add("click", click, target, then)
+    add("fill", fill, target).add_argument("--value", required=True)
+    add("select", select, target).add_argument("--value", required=True)
+    add("press", press, then).add_argument("key")
+    checking = add("check", check, target)
+    checking.add_argument("--absent", action="store_true")
+    checking.add_argument("--disabled", action="store_true")
+    checking.add_argument("--value")
+    add("rows", rows)
+    add("clipboard", clipboard)
+    resizing = add("resize", resize)
+    resizing.add_argument("width", type=int)
+    resizing.add_argument("height", type=int)
+    add("proof", proof).add_argument("name")
+    feeding = add("feed", feed)
+    feeding.add_argument("--path")
+    feeding.add_argument("--save")
+    feeding.add_argument("--expect-status", type=int, default=200)
+    querying = add("sql", sql)
+    querying.add_argument("query")
+    querying.add_argument("--save")
+    return parser.parse_args()
+
+
+class Tee:
+    def __init__(self, stream) -> None:
+        self.stream = stream
+        self.text = ""
+
+    def write(self, text: str) -> int:
+        self.text += text
+        return self.stream.write(text)
+
+    def flush(self) -> None:
+        self.stream.flush()
+
+
+def main() -> int:
+    args = parse()
+    output = sys.stdout = Tee(sys.stdout)
+    errors = sys.stderr = Tee(sys.stderr)
+    evidence = load_state()["evidence"] if STATE.exists() else None
+    code = 0
+    try:
+        args.handler(args)
+    except (Failure, AssertionError, PlaywrightError) as error:
+        print(f"FAILED: {error}", file=sys.stderr)
+        code = 1
+    if evidence is None and STATE.exists():
+        evidence = load_state()["evidence"]
+    if evidence and Path(evidence).is_dir():
+        with (Path(evidence) / "transcript.log").open("a") as log:
+            log.write(f"$ control-subs {shlex.join(sys.argv[1:])}\n{output.text}{errors.text}[exit {code}]\n\n")
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

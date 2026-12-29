@@ -9,6 +9,7 @@ from wtforms import (
     DateField,
     DecimalField,
     IntegerField,
+    SelectChoice,
     SelectField,
     StringField,
     SubmitField,
@@ -208,7 +209,7 @@ class SubscriptionForm(FlaskForm):
 class UpdateSubscriptionForm(SubscriptionForm):
     active = SelectField(
         "Status",
-        choices=[("true", "Active"), ("false", "Cancelled")],
+        choices=[SelectChoice("true", "Active"), SelectChoice("false", "Cancelled")],
         coerce=_coerce_active,
         default=True,
         validators=[InputRequired(message="Status is required.")],
