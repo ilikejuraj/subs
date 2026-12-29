@@ -8,7 +8,8 @@ on:
 
 concurrency:
   group: vercel-production
-  cancel-in-progress: true
+  # Never interrupt a run between its migration and its deployment.
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -57,6 +58,17 @@ jobs:
 
       - name: Build Vercel output
         run: vercel build --prod --token="${{ secrets.VERCEL_TOKEN }}"
+
+      - name: Apply production migrations
+        run: uv run --locked --no-dev flask --app app db upgrade
+        env:
+          APP_ENV: production
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+          # Required by create_app() but not used by migrations.
+          SECRET_KEY: migration-only-value-of-at-least-32-characters
+          PASSPHRASE_HASH: unused$unused$unused
+          CALENDAR_FEED_TOKEN: migration-only-value-of-at-least-32-characters
+          TIMEZONE: Europe/Bratislava
 
       - name: Deploy prebuilt output
         run: vercel deploy --prebuilt --prod --token="${{ secrets.VERCEL_TOKEN }}"

@@ -67,7 +67,7 @@ Enums are native PostgreSQL types storing the enum *values*. Changing a member n
 
 ## Deployment
 
-Pushing to `main` deploys to production through `.github/workflows/deploy.yml` (Vercel's own Git deployments are disabled). It runs `ci.yml` first, the same checks pull requests get: lint, format, types, tests, migrations against an empty database, model drift (`flask db check`) and the frontend build. Production migrations are not applied automatically.
+Pushing to `main` deploys to production through `.github/workflows/deploy.yml` (Vercel's own Git deployments are disabled). It runs `ci.yml` first, the same checks pull requests get: lint, format, types, tests, migrations against an empty database, model drift (`flask db check`) and the frontend build. After the build it applies pending migrations to production (`PRODUCTION_DATABASE_URL` secret), then deploys. The old code keeps running against the new schema until the deploy finishes, and stays if it fails, so migrations must be backward compatible: remove or rename a column only after a release that no longer uses it.
 
 `main` only accepts squash-merged pull requests with a passing `check` job.
 

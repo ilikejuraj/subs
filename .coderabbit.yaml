@@ -3,8 +3,8 @@ reviews:
   path_instructions:
     - path: migrations/versions/**
       instructions: >-
-        Production migrations are applied by hand, separately from the deployment. Flag changes that break the
-        currently deployed code, lose data, or change enum members without an explicit ALTER TYPE.
+        Production migrations run automatically just before each deployment, while the previous release is still
+        serving. Flag changes that break the previous release, lose data, or change enum members without an explicit ALTER TYPE.
     - path: src/subs/services/subscription.py
       instructions: >-
         Renewals must be computed from start_date plus n intervals, never from the previous renewal. Use local_today()
