@@ -52,11 +52,11 @@ Page state persists between commands. Each command exits 1 on failure and prints
 ```bash
 $S login                                                  # through the real login form
 $S goto /                                                 # also: back, press Escape
+$S check --text '44.57€'                                  # or --absent, --disabled, --value V
 $S click --role button --name "Edit Netflix"              # exact name unless --loose
-$S click --css '#save-subscription' --then-text "was updated."
 $S fill --label Cost --within '#subscription-editor' --value 9.99
 $S select --label Status --within '#subscription-editor' --value false
-$S check --text '44.57€'                                  # or --absent, --disabled, --value V
+$S click --css '#save-subscription' --then-text "was updated."
 $S rows                                                   # visible subscriptions in display order
 $S resize 600 900                                         # card layout is below 1024 px
 $S clipboard

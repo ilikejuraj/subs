@@ -19,9 +19,9 @@ Preconditions:
 - Logged in for `feed-copy`. The other steps need no session.
 
 - **Copy.** Run `$S click --css '#copy-calendar-link' --then-text "Calendar link copied."`, then `$S clipboard`. It prints `http://localhost:<port>/calendar/<token>.ics`.
-- **Read.** Run `$S feed --save feed-events`. It prints `HTTP 200 text/calendar; charset=utf-8` and one `YYYYMMDD <service>` line per event. With the seed: Netflix falls on the last day of each month; Cloud Storage appears once, on 18 March; Course Platform appears every 14 days; Print Magazine appears once, 20 days after launch.
+- **Read.** Run `$S feed --save feed-events`. It prints `HTTP 200 text/calendar; charset=utf-8` and one `YYYYMMDD <service>` line per event. With the seed: Netflix falls on the last day of each month; Cloud Storage appears once, on 18 March (twice if today is 18 March, because both ends of the window count); Course Platform appears every 14 days; Print Magazine appears once, 20 days after launch.
 - **Follow the copied link.** Run `$S feed --path /calendar/<token>.ics` with the path from the clipboard. The events are the same.
-- **Wrong link.** Run `$S feed --path /calendar/wrong.ics`. It prints `HTTP 404`.
+- **Wrong link.** Run `$S feed --path /calendar/wrong.ics --expect-status 404`. It prints `HTTP 404`.
 
 ## Gotchas
 
