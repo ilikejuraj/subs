@@ -208,7 +208,7 @@ time span { display: block; padding-top: 3px; color: var(--soft); font-size: 13p
   padding: 8px 0;
 }
 .row .icon { grid-area: icon; }
-.name { grid-area: name; align-self: end; font-weight: 600; line-height: 1.2; }
+.name { grid-area: name; align-self: end; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
 .category { grid-area: category; align-self: start; }
 .schedule { display: block; grid-area: schedule; align-self: start; text-align: right; }
 .cost { grid-area: cost; align-self: end; font-weight: 600; line-height: 1.2; text-align: right; }
@@ -237,7 +237,7 @@ time span { display: block; padding-top: 3px; color: var(--soft); font-size: 13p
 
 .side section { padding-top: 40px; }
 .stack { display: flex; gap: 2px; height: 18px; margin: 14px 0 8px; }
-.stack i { border-radius: 3px; background: var(--color); }
+.stack i { min-width: 2px; border-radius: 3px; background: var(--color); }
 .shares li { display: grid; grid-template-columns: 20px 1fr 48px auto; align-items: center; min-height: 32px; }
 .shares .mark { width: 11px; height: 11px; border-radius: 3px; }
 .shares span:nth-child(n + 3) { text-align: right; }
@@ -245,8 +245,8 @@ time span { display: block; padding-top: 3px; color: var(--soft); font-size: 13p
 .months { padding-top: 8px; }
 .months li { display: grid; grid-template-columns: 46px 1fr 84px; align-items: center; min-height: 30px; }
 .months span:last-child { text-align: right; }
-.bar { display: flex; gap: 2px; min-width: 2px; height: 12px; }
-.bar i { border-radius: 1px; background: var(--color); }
+.bar { display: flex; gap: 2px; height: 12px; }
+.bar i { min-width: 2px; border-radius: 1px; background: var(--color); }
 .bar i:last-child { border-radius: 1px 3px 3px 1px; }
 
 /* Editor */
@@ -429,6 +429,11 @@ a.row, footer a, .delete { position: relative; isolation: isolate; }
 :is(a.row, footer a, .delete):focus-visible::before, .sort a:focus-visible span { outline: 3px solid var(--ring); }
 .sort a:focus-visible span { outline-offset: 2px; }
 
+@media (max-width: 374px) {
+  .day { grid-template-columns: 42px minmax(0, 1fr); }
+  .row { column-gap: 10px; }
+}
+
 @media (min-width: 760px) {
   .wrap { --gutter: 36px; }
   h1 { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 22px; padding: 8px 0 16px; }
@@ -451,8 +456,8 @@ a.row, footer a, .delete { position: relative; isolation: isolate; }
 
 @media (min-width: 1240px) {
   .agenda, .grid { grid-template-columns: minmax(0, 1fr) 290px; column-gap: 56px; }
-  .row { grid-template: none / 36px minmax(0, 1fr) 172px 110px 134px 72px; min-height: 56px; }
-  .per-month { grid-template-columns: 36px minmax(0, 1fr) 110px 172px 134px 72px; }
+  .row { grid-template: none / 36px minmax(0, 1fr) 172px 110px 134px minmax(72px, auto); min-height: 56px; }
+  .per-month { grid-template-columns: 36px minmax(0, 1fr) 110px 172px 134px minmax(72px, auto); }
   .row > [class] { grid-area: auto; align-self: center; }
   .row :is(.category, .payment) { display: block; }
   .row .schedule { text-align: left; }
