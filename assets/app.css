@@ -430,7 +430,7 @@ input:not(:disabled):active { --amount: var(--hover); }
   --far: rgb(from var(--day-ink) calc(255 - r) calc(255 - g) calc(255 - b));
   color: color-mix(in srgb, var(--far) calc(var(--amount, 0%) * 1.5), var(--day));
 }
-.today a.row :is(.category, .schedule, .payment) {
+.today .row :is(.category, .schedule, .payment) {
   color: color-mix(in srgb, var(--day-ink) min(100%, var(--amount, 0%) * 20), var(--day-soft));
 }
 .login input { --base: var(--paper); --tint: var(--ink); --hover: 8%; }

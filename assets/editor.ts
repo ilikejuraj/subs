@@ -1,4 +1,4 @@
-import { find, need } from "./dom";
+import { find, loadPage, need } from "./dom";
 
 const TYPING_PAUSE_MS = 200;
 const ICON_FIELDS = ["service", "image_url"];
@@ -44,12 +44,8 @@ const editorAddress = (link: HTMLAnchorElement | null): string | null =>
 
 /** Null when the server answers with anything but an editor, such as the login page. */
 const loadEditor = async (address: string): Promise<HTMLFormElement | null> => {
-  const html = await fetch(address, { cache: "no-store" })
-    .then((response) => (response.ok ? response.text() : null))
-    .catch(() => null);
-  if (html === null) return null;
-  const page = new DOMParser().parseFromString(html, "text/html");
-  return find("#subscription-editor[open] form", HTMLFormElement, page);
+  const page = await loadPage(address);
+  return page && find("#subscription-editor[open] form", HTMLFormElement, page);
 };
 
 /** Waits for a pause in typing. Every new input cancels the request before it, so a late answer never wins. */

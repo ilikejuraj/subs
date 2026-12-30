@@ -47,8 +47,8 @@
     </form>
     <a class="solid" href="{{ url_for('subscriptions.new_subscription') }}">Add</a>
   {% else %}
-    <a class="plain" href="{{ url_for('auth.login') }}"{% if login_open %} hidden{% endif %}>Log in</a>
-    <a class="plain" href="{{ url_for('subscriptions.index') }}"{% if not login_open %} hidden{% endif %}>Cancel</a>
+    <a class="plain" href="{{ url_for('auth.login') }}" data-open-login{% if login_open %} hidden{% endif %}>Log in</a>
+    <a class="plain" href="{{ url_for('subscriptions.index') }}" data-cancel-login{% if not login_open %} hidden{% endif %}>Cancel</a>
   {% endif %}
 {% endblock %}
 
