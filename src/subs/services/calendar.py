@@ -6,7 +6,7 @@ from icalendar import Calendar, Event
 
 from subs.models.subscription import Subscription
 from subs.repositories.subscription import get_all_subscriptions
-from subs.services.subscription import get_access_renewals
+from subs.services.subscription import get_schedule
 
 
 def get_calendar_ics(as_of: date) -> bytes:
@@ -33,15 +33,7 @@ def build_calendar(
 
     for subscription in subscriptions:
         if subscription.active:
-            renewals = get_access_renewals(
-                subscription.start_date,
-                subscription.billing_period,
-                subscription.billing_interval,
-                subscription.billing_date_offset,
-                as_of,
-                range_end,
-            )
-            for renewal in renewals:
+            for renewal in get_schedule(subscription).access_dates(as_of, range_end):
                 calendar.add_component(_build_event(subscription, day=renewal))
         else:
             if subscription.end_date is None:

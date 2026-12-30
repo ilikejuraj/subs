@@ -37,6 +37,27 @@ class Schedule:
     interval: int
     offset: int
 
+    def next_access_date(self, as_of: date) -> date:
+        return next(self._iter_access_dates(as_of))
+
+    def access_dates(self, as_of: date, range_end: date) -> list[date]:
+        return list(takewhile(lambda day: day <= range_end, self._iter_access_dates(as_of)))
+
+    def end_date(self, as_of: date) -> date:
+        index = self._first_renewal_index(as_of + timedelta(days=1))
+        return self._renewal_at(index) + timedelta(days=self.offset)
+
+    def _iter_access_dates(self, as_of: date) -> Iterator[date]:
+        shift = timedelta(days=self.offset)
+        index = self._first_renewal_index(as_of - shift)
+        # An initial payment on the evaluation date is already paid.
+        if self.offset == 0 and self.start_date == as_of:
+            index = max(index, 1)
+
+        while True:
+            yield self._renewal_at(index) + shift
+            index += 1
+
     def _first_renewal_index(self, target_date: date) -> int:
         if target_date <= self.start_date:
             return 0
@@ -117,13 +138,13 @@ def update_subscription(
     if subscription.active or active:
         end_date = None
         if not active:
-            end_date = get_end_date(
-                values["start_date"],
-                values["billing_period"],
-                values["billing_interval"],
-                values["billing_date_offset"],
-                as_of,
+            schedule = Schedule(
+                start_date=values["start_date"],
+                period=values["billing_period"],
+                interval=values["billing_interval"],
+                offset=values["billing_date_offset"],
             )
+            end_date = schedule.end_date(as_of)
         for name, value in values.items():
             setattr(subscription, name, value)
         subscription.active = active
@@ -144,57 +165,13 @@ def delete_subscription(subscription_id: int) -> Subscription:
     return subscription
 
 
-def _iter_access_events(
-    start_date: date,
-    billing_period: BillingPeriod,
-    billing_interval: int,
-    offset: int,
-    as_of: date,
-) -> Iterator[date]:
-    schedule = Schedule(start_date, billing_period, billing_interval, offset)
-    shift = timedelta(days=offset)
-    index = schedule._first_renewal_index(as_of - shift)
-    # An initial payment on the evaluation date is already paid.
-    if offset == 0 and start_date == as_of:
-        index = max(index, 1)
-
-    while True:
-        yield schedule._renewal_at(index) + shift
-        index += 1
-
-
-def get_next_access_date(
-    start_date: date,
-    billing_period: BillingPeriod,
-    billing_interval: int,
-    offset: int,
-    as_of: date,
-) -> date:
-    return next(_iter_access_events(start_date, billing_period, billing_interval, offset, as_of))
-
-
-def get_access_renewals(
-    start_date: date,
-    billing_period: BillingPeriod,
-    billing_interval: int,
-    offset: int,
-    as_of: date,
-    range_end: date,
-) -> list[date]:
-    events = _iter_access_events(start_date, billing_period, billing_interval, offset, as_of)
-    return list(takewhile(lambda event: event <= range_end, events))
-
-
-def get_end_date(
-    start_date: date,
-    billing_period: BillingPeriod,
-    billing_interval: int,
-    offset: int,
-    as_of: date,
-) -> date:
-    schedule = Schedule(start_date, billing_period, billing_interval, offset)
-    index = schedule._first_renewal_index(as_of + timedelta(days=1))
-    return schedule._renewal_at(index) + timedelta(days=offset)
+def get_schedule(subscription: Subscription) -> Schedule:
+    return Schedule(
+        start_date=subscription.start_date,
+        period=subscription.billing_period,
+        interval=subscription.billing_interval,
+        offset=subscription.billing_date_offset,
+    )
 
 
 def local_today(timezone: tzinfo, now: datetime | None = None) -> date:
