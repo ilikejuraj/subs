@@ -1,5 +1,6 @@
 import pytest
 from conftest import TEST_PASSPHRASE, Repository
+from factories import make_subscription
 from flask import Flask
 from flask.testing import FlaskClient
 from html_page import read_page
@@ -83,3 +84,41 @@ def test_valid_calendar_token_returns_feed_without_login(app: Flask, repository:
     assert response.content_type == "text/calendar; charset=utf-8"
     assert response.headers["Content-Disposition"] == "inline; filename=subscription.ics"
     assert response.data.startswith(b"BEGIN:VCALENDAR")
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "status"),
+    [
+        ("GET", "/", 200),
+        ("GET", "/?sort=cost", 200),
+        ("GET", "/login", 302),
+        ("GET", "/subscriptions/1", 200),
+        ("GET", "/subscriptions/preview", 200),
+        ("GET", "/subscriptions/999", 302),
+        ("GET", "/nothing", 404),
+        ("POST", "/subscriptions/add", 422),
+        ("POST", "/subscriptions/1/remove", 302),
+    ],
+)
+def test_browsers_never_store_an_answer_to_the_owner(
+    authenticated_client: FlaskClient, repository: Repository, method: str, path: str, status: int
+) -> None:
+    repository.rows.append(make_subscription())
+
+    response = authenticated_client.open(path, method=method)
+
+    assert response.status_code == status
+    assert response.headers["Cache-Control"] == "no-store"
+
+
+def test_browsers_never_store_the_page_of_an_expired_form(app: Flask, authenticated_client: FlaskClient) -> None:
+    app.config["WTF_CSRF_ENABLED"] = True
+
+    response = authenticated_client.post("/subscriptions/add")
+
+    assert (response.status_code, response.headers["Cache-Control"]) == (400, "no-store")
+
+
+@pytest.mark.parametrize("path", ["/", "/login", "/subscriptions/1", "/nothing", "/calendar/not-the-token.ics"])
+def test_search_engines_index_nothing(app: Flask, repository: Repository, path: str) -> None:
+    assert app.test_client().get(path).headers["X-Robots-Tag"] == "noindex"

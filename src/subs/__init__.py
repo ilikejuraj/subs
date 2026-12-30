@@ -53,6 +53,13 @@ def create_app(test_config: Mapping[str, Any] | None = None) -> Flask:
 
         return redirect(url_for("auth.login"))
 
+    @app.after_request
+    def set_headers(response: Response) -> Response:
+        response.headers["X-Robots-Tag"] = "noindex"
+        if session.get("authenticated"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
     return app
 
 
