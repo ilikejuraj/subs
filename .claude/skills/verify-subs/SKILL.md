@@ -32,7 +32,7 @@ The seed (`scripts/seed.sql`):
 
 | Service | Category | Schedule | Cost | State |
 | --- | --- | --- | --- | --- |
-| Netflix | Entertainment | monthly from 31 Jan 2026 | 12.90€ | active, has a URL |
+| Netflix | Entertainment | monthly from 31 Jan 2026 | 12.90€ | active, has a saved link that the app does not use |
 | Cloud Storage | Essential | yearly from 15 Mar 2025, offset +3 days | 120.00€ | active |
 | Course Platform | Professional | every 2 weeks from 5 Jan 2026 | 10.00€ | active |
 | Print Magazine | Entertainment | monthly from 1 Jun 2025 | 7.50€ | cancelled, ends 20 days after launch |

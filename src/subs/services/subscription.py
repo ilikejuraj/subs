@@ -26,7 +26,6 @@ class SubscriptionInput(TypedDict):
     billing_date_offset: int
     payment_method: PaymentMethod
     cost: Decimal
-    url: str | None
     image_url: str | None
 
 
@@ -89,7 +88,6 @@ def update_subscription(
         subscription.end_date = end_date
     else:
         subscription.service = values["service"]
-        subscription.url = values["url"]
         subscription.image_url = values["image_url"]
 
     _commit()

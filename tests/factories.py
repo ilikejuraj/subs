@@ -18,7 +18,6 @@ def subscription_input() -> SubscriptionInput:
         "billing_date_offset": 2,
         "payment_method": PaymentMethod.MBANK_MASTERCARD,
         "cost": Decimal("12.90"),
-        "url": "https://www.netflix.com/account",
         "image_url": "https://cdn.example.com/netflix.png",
     }
 

@@ -29,7 +29,6 @@ class EditorValues(TypedDict):
     billing_date_offset: str
     payment_method: str
     cost: str
-    url: str
     image_url: str
 
 
@@ -54,7 +53,6 @@ def editor_values(subscription: Subscription | None = None) -> EditorValues:
         "billing_date_offset": str(form.billing_date_offset.data) if form.billing_date_offset.data is not None else "",
         "payment_method": _required_selection(form.payment_method.data, PaymentMethod, "payment_method").value,
         "cost": f"{form.cost.data:.2f}" if form.cost.data is not None else "",
-        "url": form.url.data or "",
         "image_url": form.image_url.data or "",
     }
 

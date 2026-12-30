@@ -30,7 +30,6 @@ def _form_data(**overrides: str) -> dict[str, str]:
         "billing_date_offset": "2",
         "payment_method": "mBank MasterCard",
         "cost": "12.90",
-        "url": "https://www.netflix.com/account",
         "image_url": "https://cdn.example.com/netflix.png",
     } | overrides
 
@@ -58,7 +57,7 @@ def _assert_details_locked(response: TestResponse, *, locked: bool) -> None:
         "cost",
     ):
         assert (" disabled" in controls[name]) is locked
-    for name in ("service", "url", "image_url", "active"):
+    for name in ("service", "image_url", "active"):
         assert " disabled" not in controls[name]
     assert " disabled" in controls["end-date-display"]
 
@@ -67,7 +66,12 @@ def test_create_saves_normalized_values(authenticated_client: FlaskClient, repos
     response = authenticated_client.post(
         "/subscriptions/add",
         data=_form_data(
-            service="  Netflix  ", category="Professional", billing_date_offset="-5", cost="0", url="  ", image_url=""
+            service="  Netflix  ",
+            category="Professional",
+            billing_date_offset="-5",
+            cost="0",
+            url="https://posted.example.com",
+            image_url="  ",
         ),
         follow_redirects=True,
     )
@@ -101,7 +105,6 @@ def test_edit_saves_all_fields_and_reloads_editor(authenticated_client: FlaskCli
         billing_date_offset="-5",
         payment_method="mBank VISA",
         cost="8.10",
-        url="https://nebula.example.com/account",
         image_url="https://nebula.example.com/logo.png",
         active="true",
     )
@@ -122,7 +125,6 @@ def test_edit_saves_all_fields_and_reloads_editor(authenticated_client: FlaskCli
         "billing_date_offset": -5,
         "payment_method": PaymentMethod.MBANK_VISA,
         "cost": Decimal("8.10"),
-        "url": data["url"],
         "image_url": data["image_url"],
         "active": True,
         "id": 1,
@@ -150,7 +152,7 @@ def test_edit_saves_all_fields_and_reloads_editor(authenticated_client: FlaskCli
         ("service", "   "),
         ("start_date", "31.02.2026"),
         ("cost", "sNaN"),
-        ("url", "ftp://example.com"),
+        ("image_url", "ftp://example.com"),
     ],
 )
 def test_invalid_create_returns_field_error_without_saving(
@@ -170,7 +172,7 @@ def test_invalid_edit_preserves_entered_and_saved_values(
     saved = make_subscription(active=False, end_date=date(2026, 3, 2))
     repository.rows.append(saved)
     before = dict(vars(saved))
-    data = _form_data(service="Unsaved", active="true", cost="sNaN", url="https://unsaved.example.com")
+    data = _form_data(service="Unsaved", active="true", cost="sNaN", image_url="https://unsaved.example.com")
 
     response = authenticated_client.post("/subscriptions/1/update", data=data)
 
@@ -255,7 +257,7 @@ def test_cancelled_edit_preserves_protected_values(
     )
     repository.rows.append(saved)
     original = _editor_payload(authenticated_client.get("/subscriptions/1"))["1"]
-    data = {"service": "Renamed", "url": "https://changed.example.com", "image_url": "", "active": "false"}
+    data = {"service": "Renamed", "image_url": "", "active": "false"}
     if forged:
         data = (
             _form_data(
@@ -275,10 +277,33 @@ def test_cancelled_edit_preserves_protected_values(
 
     assert response.status_code == 302
     updated = _editor_payload(authenticated_client.get("/subscriptions/1"))["1"]
-    assert updated == original | {
-        "values": original["values"] | {"service": data["service"], "url": data["url"], "image_url": ""}
-    }
+    assert updated == original | {"values": original["values"] | {"service": data["service"], "image_url": ""}}
     repository.commit.assert_called_once_with()
+
+
+@pytest.mark.parametrize("active", [True, False], ids=["active", "cancelled"])
+def test_posted_link_is_ignored_and_saved_link_is_kept(
+    authenticated_client: FlaskClient, repository: Repository, active: bool
+) -> None:
+    link = "https://saved.example.com/account"
+    saved = make_subscription(url=link, active=active, end_date=None if active else date(2026, 3, 2))
+    repository.rows.append(saved)
+
+    response = authenticated_client.post(
+        "/subscriptions/1/update",
+        data=_form_data(
+            service="Renamed",
+            image_url="https://changed.example.com/logo.png",
+            url="https://changed.example.com",
+            active="true" if active else "false",
+        ),
+    )
+
+    assert response.status_code == 302
+    assert (saved.service, saved.image_url) == ("Renamed", "https://changed.example.com/logo.png")
+    assert saved.url == link
+    repository.commit.assert_called_once_with()
+    assert link not in authenticated_client.get("/subscriptions/1").get_data(as_text=True)
 
 
 def test_invalid_cancelled_edit_preserves_errors_and_locked_saved_details(
@@ -290,13 +315,13 @@ def test_invalid_cancelled_edit_preserves_errors_and_locked_saved_details(
 
     response = authenticated_client.post(
         "/subscriptions/1/update",
-        data={"service": "Unsaved", "active": "false", "url": "ftp://invalid.example.com", "image_url": ""},
+        data={"service": "Unsaved", "active": "false", "image_url": "ftp://invalid.example.com"},
     )
 
     assert response.status_code == 422
     assert b'value="Unsaved"' in response.data
     assert b'value="ftp://invalid.example.com"' in response.data
-    assert b"URL must use HTTP or HTTPS." in response.data
+    assert b"Image URL must use HTTP or HTTPS." in response.data
     assert b'value="12.90"' in response.data
     assert b'value="02.03.2026"' in response.data
     _assert_details_locked(response, locked=True)

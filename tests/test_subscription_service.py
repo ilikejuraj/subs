@@ -18,7 +18,7 @@ def test_repeated_cancelled_edits_only_update_service_details(repository: Reposi
     protected = {
         name: getattr(saved, name)
         for name in (*subscription_input(), "active", "end_date")
-        if name not in {"service", "url", "image_url"}
+        if name not in {"service", "image_url"}
     }
     changes = subscription_input() | {
         "start_date": date(2026, 1, 20),
@@ -28,14 +28,13 @@ def test_repeated_cancelled_edits_only_update_service_details(repository: Reposi
         "billing_date_offset": 7,
         "payment_method": PaymentMethod.MBANK_VISA,
         "cost": Decimal("25.00"),
-        "url": "https://changed.example.com",
         "image_url": None,
     }
 
     for as_of, service in [(date(2026, 9, 10), "Changed"), (date(2027, 3, 10), "Changed again")]:
         updated = update_subscription(subscription_id=1, **changes | {"service": service}, active=False, as_of=as_of)
         assert {name: getattr(updated, name) for name in protected} == protected
-        assert (updated.service, updated.url, updated.image_url) == (service, changes["url"], None)
+        assert (updated.service, updated.image_url) == (service, None)
     assert repository.commit.call_count == 2
 
 
@@ -52,7 +51,6 @@ def test_status_change_saves_all_pending_details(repository: Repository, active:
         "billing_date_offset": -3,
         "payment_method": PaymentMethod.MBANK_VISA,
         "cost": Decimal("25.00"),
-        "url": None,
         "image_url": None,
     }
 
