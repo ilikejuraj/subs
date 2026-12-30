@@ -20,6 +20,7 @@ def test_calendar_serializes_all_day_occurrences_with_stable_unique_ids() -> Non
     assert [event.decoded("DTSTART") for event in events] == [date(2026, 2, 20), date(2026, 3, 20)]
     assert [event.decoded("DTEND") for event in events] == [date(2026, 2, 21), date(2026, 3, 21)]
     assert [str(event["UID"]) for event in events] == ["subscription-1-20260220@subs", "subscription-1-20260320@subs"]
+    assert all("URL" not in event for event in events)
     later = build_calendar([saved], date(2026, 3, 1), date(2026, 3, 31))
     assert _events(later)[0]["UID"] == events[1]["UID"]
 

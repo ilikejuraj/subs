@@ -63,7 +63,6 @@ def _build_event(subscription: Subscription, day: date) -> Event:
         summary=f"{subscription.service}",
         start=day,
         end=day + timedelta(days=1),
-        url=subscription.url,
         description=_event_description(subscription),
     )
 
