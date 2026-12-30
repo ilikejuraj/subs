@@ -70,7 +70,7 @@ Normalized monthly/yearly costs are exact `Fraction`s; rounding happens only on 
 - `assets/main.ts` calls `history.replaceState` on every page, so that Back does not send a rejected form again after a logout. `POST /login` answers a wrong passphrase with a redirect for the same reason. `docs/knowledge.md` says what each browser does.
 - The scripts find elements by `data-*` attributes and ids in the templates. TypeScript is strict, without casts.
 - `assets/app.css` is plain CSS. One rule near its end gives every control its hover, pressed and focus look from `--base` and `--tint`. The header, the editor and notifications take their colors from `--day` and its three companions, which come from the logo through `[data-logo]`. The header is `position: sticky` only so that Safari colors the browser's top area. `docs/knowledge.md` explains it.
-- `assets.py` picks asset URLs by `APP_ENV`: the Vite dev server in development, none in test, and fixed `/assets/main.js` and `/assets/main.css` in production. Vite is configured to emit those unhashed names, and there is no manifest. Flask has no static folder; Vercel serves `public/`.
+- `assets.py` picks asset URLs by `APP_ENV`: the Vite dev server in development, none in test, and fixed `/assets/main.js` and `/assets/main.css` in production. Vite is configured to emit those unhashed names, and there is no manifest. Flask has no static folder; Vercel serves `public/`, so the icon of the app is missing in development. `public/favicon.svg` is its source, with an S from Inter Bold. `favicon.ico` (16, 32 and 48 px) and `apple-touch-icon.png` (180 px, without round corners, because iOS adds them) are drawn from it.
 
 ## Tests
 

@@ -54,5 +54,5 @@ Say so if you disagree with any of these.
 - The frontend becomes TypeScript. Code that the new UI replaces is not converted.
 - Tailwind and daisyUI go.
 - iPhone comes first, then iPad, then MacBook.
-- Subs has no logo or branding. Service icons are welcome.
+- Subs has no logo or branding. Service icons are welcome. The icon in the browser is a white S on a black tile, like the letters in the list.
 - The icon field overrides the found icon. Without either, the page shows letters.
