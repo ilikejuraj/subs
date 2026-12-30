@@ -308,24 +308,40 @@ def test_icon_field_never_falls_back_to_the_name(sources: Sources) -> None:
 @pytest.mark.parametrize(
     "answer",
     [
-        _answer(_drawing("#ff0000"), "text/html"),
-        _answer(_drawing("#ff0000"), "application/octet-stream"),
+        _answer(_bitmap(Image.new("RGB", (8, 8), "#ff0000")), "text/html"),
+        _answer(_bitmap(Image.new("RGB", (8, 8), "#ff0000")), "application/octet-stream"),
         _answer(_drawing("#ff0000") + b" " * 200_000),
         _answer(b"not a picture", "image/png"),
-        _redirect("ftp://127.0.0.1/icon.svg"),
-        _redirect("file:///etc/passwd"),
-        _redirect("data:image/svg+xml,x"),
         lambda handler: handler.send_error(500),
         lambda handler: handler.close_connection,
         lambda handler: handler.wfile.write(b"nonsense\r\n\r\n"),
     ],
-    ids=["page", "file", "too large", "broken", "ftp", "local file", "data", "error", "no answer", "not HTTP"],
+    ids=["page", "file", "too large", "broken", "error", "no answer", "not HTTP"],
 )
 def test_unusable_answer_leads_to_the_next_source(sources: Sources, answer: Answer) -> None:
     sources.answers["/dashboard/svg/netflix.svg"] = answer
     sources.answers["/dashboard/webp/netflix.webp"] = _answer(_drawing("#00ff00"))
 
     assert _found_color("Netflix") == "#00ff00"
+
+
+def test_lookup_stays_on_http(sources: Sources, tmp_path: Path) -> None:
+    drawing = _drawing("#ff0000")
+    file = tmp_path / "icon.svg"
+    file.write_bytes(drawing)
+
+    with socket.create_server(("127.0.0.1", 0)) as ftp_server:
+        ftp_server.settimeout(0.1)
+        for address in (
+            file.as_uri(),
+            f"data:{SVG};base64,{base64.b64encode(drawing).decode()}",
+            f"ftp://127.0.0.1:{ftp_server.getsockname()[1]}/icon.svg",
+        ):
+            sources.answers["/moved.svg"] = _redirect(address)
+            assert _found_color("", address) is None
+            assert _found_color("", f"{sources.address}/moved.svg") is None
+        with pytest.raises(TimeoutError):  # nobody connected
+            ftp_server.accept()
 
 
 def test_icon_may_have_the_largest_allowed_size(sources: Sources) -> None:

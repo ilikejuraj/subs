@@ -1,6 +1,7 @@
 from collections.abc import Callable
 from datetime import date, timedelta
 from decimal import Decimal
+from secrets import token_hex
 from types import SimpleNamespace
 
 import pytest
@@ -578,7 +579,8 @@ def test_notification_has_the_color_and_the_icon_of_its_service(
     authenticated_client: FlaskClient, repository: Repository
 ) -> None:
     repository.rows.append(make_subscription(id=1, service="Nebula", icon="data:image/png;base64,b2xk"))
-    large_icon = Icon(data_uri="data:image/png;base64," + "A" * 270_000, color="#c60711")
+    # The cookie is compressed, so only random data shows that the icon is not in it.
+    large_icon = Icon(data_uri="data:image/png;base64," + token_hex(100_000), color="#c60711")
     repository.find_icon.return_value = large_icon
     name = "ž" * 16 + " " + "ď" * 15
 
