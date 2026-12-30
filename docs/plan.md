@@ -28,8 +28,8 @@ Every PR must pass the `check` job. The boxes below come on top of it. Tick a bo
 | PR | State | Link |
 | --- | --- | --- |
 | 0 | Merged | [#8](https://github.com/ilikejuraj/subs/pull/8) |
-| 1 | In review | [#9](https://github.com/ilikejuraj/subs/pull/9) |
-| 2 | Not started | |
+| 1 | Merged | [#9](https://github.com/ilikejuraj/subs/pull/9) |
+| 2 | In review | [#10](https://github.com/ilikejuraj/subs/pull/10) |
 | 3 | Not started | |
 | 4 | Not started | |
 | 4b | Not started | |
@@ -60,12 +60,12 @@ Files: `repositories/subscription.py`, `forms/`, `formatting.py`, `services/`, `
 
 Files: `forms/subscription.py`, `forms/editor.py`, `services/subscription.py`, `services/calendar.py`, `models/subscription.py`, the dashboard and editor templates, `tests/`, `.claude/skills/verify-subs/`, `CLAUDE.md`.
 
-- [ ] Remove the service link from the form, the services, the page, and the calendar events.
-- [ ] Keep the `url` column in the model with `deferred=True`, so nothing reads it.
-- [ ] **Unit.** A post that still sends `url` saves the other fields and leaves the old link unchanged.
-- [ ] **Live.** Edit a subscription that has a link. Check with `sql` that the link is still there.
-- [ ] **Live.** The calendar feed is the same as before without `DTSTAMP`, except that events have no `URL` line.
-- [ ] **Perf.** The dashboard is not more than 10% slower than on `main`.
+- [x] Remove the service link from the form, the services, the page, and the calendar events.
+- [x] Keep the `url` column in the model with `deferred=True`, so nothing reads it.
+- [x] **Unit.** A post that still sends `url` saves the other fields and leaves the old link unchanged.
+- [x] **Live.** Edit a subscription that has a link. Check with `sql` that the link is still there.
+- [x] **Live.** The calendar feed is the same as before without `DTSTAMP`, except that events have no `URL` line.
+- [x] **Perf.** The dashboard is not more than 10% slower than on `main`.
 
 ## PR 3: schedule
 
