@@ -20,11 +20,7 @@ Two mechanisms do the work.
 1. **Routes stay closed by default.** `auth_required` in `src/subs/__init__.py` blocks every endpoint that is not in `public_endpoints`. Only the page, the login, the logout, and the calendar feed are in it.
 2. **One module builds the page.** `render_dashboard()` in `src/subs/dashboard_page.py` passes three objects to the template. `page` holds public facts. `owner` holds everything private, and it is `None` for a guest. `editor` holds the open form, and only closed routes pass one.
 
-This line is the only place that decides what a guest sees:
-
-```python
-owner=_owner_view(data, groups) if is_owner() else None,
-```
+One line there is the only place that decides what a guest sees. It passes `_owner_view(data, groups) if is_owner() else None` as `owner`.
 
 The template never receives a `Subscription` model or the `DashboardData` object. A template that asks for `row.cost` prints nothing, because public rows have no such field. Guests never see the start date or the text of the icon field, so neither belongs in a public row.
 
