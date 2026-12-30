@@ -28,6 +28,9 @@ Facts found while planning the overhaul that the code does not make obvious. `CL
 ## Browser behavior
 
 - `<input type="date">` accepts only `YYYY-MM-DD` as its value. Any other format becomes an empty field, and the server then reports a missing date.
+- **`no-store` keeps the owner's page out of Back, but only over HTTPS in Safari.** Checked with macOS WebKit 27.3 and Chromium 161. Without the header, both show the amounts again after logging out and going back. With it, WebKit loads the page again over HTTPS and still restores it over HTTP. Chromium keeps the page over HTTPS while the owner is logged in and drops it when logging out changes the cookie. A test on `http://localhost` therefore shows amounts in Safari that production does not.
+- Playwright's WebKit never restores a page on Back, and Playwright starts Chromium with `--disable-back-forward-cache`. A Back test there passes without testing anything. Remove that flag, and use a `WKWebView` for Safari.
+- WebKit cancels a running `fetch` as soon as a form is sent. A script that sends a form after a `fetch` must expect a second submit while it waits.
 - iOS zooms the page when a focused input has text under 16 px.
 - Safari repeats a POST when a page that answered one is reloaded, even after `history.replaceState` changed its address. A form must therefore post to an address that can also be opened.
 - A dialog's `close` event arrives a few milliseconds after `close()`. By then the address can already belong to the next editor.
@@ -45,8 +48,8 @@ Facts found while planning the overhaul that the code does not make obvious. `CL
 
 ## Testing
 
-- The tests replace the repository with a list, so they never run a query. A test that loads `/` without the `repository` fixture tries to reach PostgreSQL. Once `/` is public, several login tests need that fixture.
-- `control-subs` contains a rule for "logged in" that guest access changes. It drives only Chromium, so check Safari's behavior with Playwright's WebKit in a separate script.
+- The tests replace the repository with a list, so they never run a query. A test that loads `/` or `/login` without the `repository` fixture tries to reach PostgreSQL.
+- `control-subs` recognizes the owner by the log out button. It drives only Chromium, so check Safari's behavior with Playwright's WebKit in a separate script.
 - Two copies of the page or the calendar feed are never identical. Every launch has a new port and calendar token, every form has a CSRF token, and every calendar event has a `DTSTAMP`. Remove those before you compare. Make both copies on the same day, because the seed and the next dates depend on today.
 - The date logic has strong tests. Trust `tests/test_recurrence.py` when you refactor it.
 - `verify-subs` finds elements by label and by the ids `#subscription-editor` and `#save-subscription`. A new UI must update `.claude/skills/verify-subs/features/` in the same pull request.
