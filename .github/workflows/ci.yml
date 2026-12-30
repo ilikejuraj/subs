@@ -48,4 +48,5 @@ jobs:
           CALENDAR_FEED_TOKEN: ci-calendar-token-that-is-32-characters
           TIMEZONE: Europe/Bratislava
       - run: npm ci
+      - run: npm run typecheck
       - run: npm run build

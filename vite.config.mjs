@@ -8,7 +8,7 @@ export default defineConfig({
     outDir: "public/assets",
     emptyOutDir: true,
     rollupOptions: {
-      input: "assets/js/main.js",
+      input: "assets/main.ts",
       output: {
         entryFileNames: "main.js",
         chunkFileNames: "[name].js",
