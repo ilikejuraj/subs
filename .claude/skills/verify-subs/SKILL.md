@@ -23,7 +23,7 @@ $S launch           # migrated and seeded
 $S launch --empty   # migrated, no subscriptions
 ```
 
-`launch` returns only when the app is usable: database created, all migrations applied, data seeded, Flask, Vite and headless Chromium answering, and the login form loaded. It prints `ready: http://localhost:<port>`, the passphrase, and the evidence directory. If it fails, it stops what it started and prints the failing log. The first run also downloads Chromium to Playwright's user cache.
+`launch` returns only when the app is usable: database created, all migrations applied, data seeded, Flask, Vite and headless Chromium answering, and the login form loaded. It prints `ready: http://localhost:<port>`, the passphrase, and the evidence directory. If it fails, it stops what it started and prints the failing log. The first run also downloads Chromium to Playwright's user cache. Every launch prints two console errors for status 404. They are the icons of the app, which only Vercel serves.
 
 - Flask runs without a reloader. After changing Python, templates or migrations, run `cleanup` and `launch` again. Vite serves JS and CSS changes live; reload with `goto`.
 - One instance per checkout. A second `launch` is refused, so do not drive an instance another agent is using. Separate worktrees can run at the same time.

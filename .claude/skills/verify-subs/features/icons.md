@@ -52,9 +52,12 @@ Preconditions:
   - `$S check --text "No icon found for this name, so it shows letters."`
   - `$S fill --label Icon --value voyo.sk`
   - `$S check --text "Using the icon from voyo.sk."`
+  - `$S fill --label Icon --value nonsense` and `$S check --css '[data-icon-note]:text-is("Enter an image link or a website.")'`: the note of the last value is gone.
+  - `$S fill --label Icon --value https://voyo.sk/`
+  - `$S check --text "Using the icon from voyo.sk."`: an address without a path is a website too.
   - `$S proof icons-website`: the icon fills its tile, and the top of the editor is blue.
   - `$S click --css '#save-subscription' --then-text "Voyo saved"`
-  - `$S sql "SELECT service, image_url, left(icon, 22) AS icon, icon_color FROM subscriptions WHERE service = 'Voyo'" --save icons-website`: `voyo.sk`, a PNG and `#5178f7`.
+  - `$S sql "SELECT service, image_url, left(icon, 22) AS icon, icon_color FROM subscriptions WHERE service = 'Voyo'" --save icons-website`: `https://voyo.sk/`, a PNG and `#5178f7`.
 - **Large picture.** The [large icon](../fixtures/large-icon.png) has 1024 px. Run:
   - `$S click --role link --name Voyo --loose --then-text "Edit"`
   - `$S fill --label Icon --value '{fixtures}/large-icon.png'`

@@ -18,4 +18,4 @@ In these files, "you" is the owner, Juraj, and "I" is the agent that planned the
 | [specs/icons.md](specs/icons.md) | The icon sources, the lookup rules, and the logo color |
 | [knowledge.md](knowledge.md) | Constraints and traps to know before changing anything |
 | [spikes.md](spikes.md) | Source of the working spikes, for reference |
-| [prototypes/](prototypes/) | The clickable designs |
+| [prototypes/](prototypes/) | The clickable design that was built, A2 |
