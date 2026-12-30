@@ -32,8 +32,10 @@ COLORS = {
 }
 
 
-def _preview(client: FlaskClient, *, look_up: bool = False, **overrides: str) -> dict[str, Any]:
-    headers = {"Look-Up-Icon": "1"} if look_up else {}
+LOOK_UP = {"Look-Up-Icon": "1"}
+
+
+def _preview(client: FlaskClient, headers: dict[str, str] | None = None, /, **overrides: str) -> dict[str, Any]:
     response = client.get("/subscriptions/preview", query_string=VALUES | overrides, headers=headers)
     assert response.status_code == 200
     return response.get_json()
@@ -149,18 +151,18 @@ def test_preview_looks_up_the_icon_only_when_asked(
     assert _preview(authenticated_client, id="1", image_url=icon_field, look_up_icon="1")["icon"] is None
     repository.find_icon.assert_not_called()
 
-    found = _preview(authenticated_client, look_up=True, id="1", image_url=icon_field)
+    found = _preview(authenticated_client, LOOK_UP, id="1", image_url=icon_field)
     repository.find_icon.assert_called_once_with("Denník N", icon_field or None)
     assert found["icon"] == _icon(found_note, found=True, fills_tile=icon_field != "")
 
     repository.find_icon.return_value = None
-    missing = _preview(authenticated_client, look_up=True, id="1", image_url=icon_field)
+    missing = _preview(authenticated_client, LOOK_UP, id="1", image_url=icon_field)
     assert missing["icon"] == _icon(missing_note)
 
 
-@pytest.mark.parametrize("look_up", [False, True], ids=["at once", "asked to look"])
+@pytest.mark.parametrize("headers", [{}, LOOK_UP], ids=["at once", "asked to look"])
 def test_preview_knows_without_a_lookup(
-    authenticated_client: FlaskClient, repository: Repository, look_up: bool
+    authenticated_client: FlaskClient, repository: Repository, headers: dict[str, str]
 ) -> None:
     repository.rows += [
         make_subscription(id=1, service="Saved", image_url=None, icon=ICON.data_uri, icon_color=ICON.color),
@@ -168,7 +170,7 @@ def test_preview_knows_without_a_lookup(
     ]
 
     def note(**values: str) -> dict[str, Any]:
-        return _preview(authenticated_client, look_up=look_up, **values)["icon"]
+        return _preview(authenticated_client, headers, **values)["icon"]
 
     assert note(id="1", service=" Saved ") == _icon("Icon found for Saved.", found=True)
     assert note(id="2", service="Letters") == _icon("No icon found for this name, so it shows letters.")
