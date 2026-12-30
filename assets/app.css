@@ -156,7 +156,7 @@ h1 span { display: block; padding-top: 2px; font-size: 21px; font-weight: 600; l
 .today .row { min-height: 68px; border-top: 1px solid var(--day-line); }
 .none { padding: 16px 0 20px; border-top: 1px solid var(--day-line); }
 
-.login { max-width: 420px; padding: 8px 0 24px; }
+.login { max-width: 420px; padding: 8px 0 14px; }
 .login label { display: block; padding-bottom: 6px; font-weight: 600; }
 .login div { display: flex; gap: 12px; }
 .login input { flex: 1; min-width: 0; height: 48px; padding: 0 14px; color: var(--ink); }
@@ -452,6 +452,7 @@ a.row, footer a, .delete { position: relative; isolation: isolate; }
   h1 { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 22px; padding: 8px 0 16px; }
   h1 b { margin-right: 0; font-size: min(12vw, 112px); }
   h1 span { font-size: 26px; white-space: nowrap; }
+  .login { margin-left: auto; }
   .agenda, .grid { display: grid; grid-template-columns: minmax(0, 1fr) 262px; column-gap: 44px; }
   .agenda { grid-template-rows: auto 1fr; align-items: start; }
   .list { grid-column: 1; grid-row: 1 / 3; }

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "components/forms.html" import control, error %}
 {% from "components/icon.html" import icon %}
 
 {% macro facts(row, in_header) %}
@@ -45,10 +46,24 @@
       </button>
     </form>
     <a class="solid" href="{{ url_for('subscriptions.new_subscription') }}">Add</a>
+  {% else %}
+    <a class="plain" href="{{ url_for('auth.login') }}"{% if login_open %} hidden{% endif %}>Log in</a>
+    <a class="plain" href="{{ url_for('subscriptions.index') }}"{% if not login_open %} hidden{% endif %}>Cancel</a>
   {% endif %}
 {% endblock %}
 
 {% block header %}
+  {% if not owner %}
+    <form class="login" method="post" action="{{ url_for('auth.login') }}" novalidate{% if not login_open %} hidden{% endif %}>
+      {{ login_form.hidden_tag() }}
+      <label for="passphrase">Passphrase</label>
+      <div>
+        {{ control(login_form.passphrase, focus="passphrase" if login_open, autocomplete="current-password") }}
+        <button class="solid">Log in</button>
+      </div>
+      {{ error(login_form.passphrase) }}
+    </form>
+  {% endif %}
   {% if page.next_charge %}
     <h1><b>{{ page.next_charge.countdown }}</b> <span>{{ page.next_charge.day }}</span></h1>
     <div class="grid">

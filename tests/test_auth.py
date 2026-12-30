@@ -6,9 +6,7 @@ from flask.testing import FlaskClient
 from html_page import read_page
 
 
-@pytest.mark.parametrize(
-    "path", ["/", "/?sort=cost", "/subscriptions/add", "/subscriptions/1", "/subscriptions/preview?service=Netflix"]
-)
+@pytest.mark.parametrize("path", ["/subscriptions/add", "/subscriptions/1", "/subscriptions/preview?service=Netflix"])
 def test_private_routes_require_login(app: Flask, path: str) -> None:
     response = app.test_client().get(path)
 
@@ -22,17 +20,17 @@ def test_login_authenticates_and_logout_clears_session(app: Flask, repository: R
     response = client.post("/login", data={"passphrase": TEST_PASSPHRASE})
     assert response.status_code == 302
     assert response.headers["Location"] == "/"
-    assert client.get("/").status_code == 200
+    assert client.get("/subscriptions/add").status_code == 200
 
     logout = client.post("/logout", follow_redirects=True)
-    assert logout.request.path == "/login"
+    assert logout.request.path == "/"
     assert read_page(logout).find(id="notifications").text == "Logged out"
-    assert client.get("/").status_code == 302
+    assert client.get("/subscriptions/add").status_code == 302
     with client.session_transaction() as session:
         assert not session.get("authenticated")
 
 
-def test_rejected_login_keeps_dashboard_private(app: Flask) -> None:
+def test_rejected_login_keeps_editor_private(app: Flask, repository: Repository) -> None:
     client = app.test_client()
 
     response = client.post("/login", data={"passphrase": "wrong"})
@@ -41,7 +39,7 @@ def test_rejected_login_keeps_dashboard_private(app: Flask) -> None:
     page = read_page(response)
     assert page.find("p", id="passphrase-error").text == "Wrong passphrase. Try again."
     assert page.find("input", id="passphrase").value == ""
-    assert client.get("/").status_code == 302
+    assert client.get("/subscriptions/add").status_code == 302
     with client.session_transaction() as session:
         assert not session.get("authenticated")
 

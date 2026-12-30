@@ -45,7 +45,7 @@ def create_app(test_config: Mapping[str, Any] | None = None) -> Flask:
 
     @app.before_request
     def auth_required() -> Response | None:
-        public_endpoints = {"auth.login", "auth.logout", "calendar.ical"}
+        public_endpoints = {"auth.login", "auth.logout", "calendar.ical", "subscriptions.index"}
         if not request.endpoint:
             return
         if request.endpoint in public_endpoints or session.get("authenticated"):

@@ -12,6 +12,7 @@ from typing import Any
 from flask import current_app, flash, render_template, session, url_for
 
 from subs.formatting import format_day, format_eur, initials
+from subs.forms.auth import LoginForm
 from subs.forms.editor import EditorPreview, locked_values, preview_editor
 from subs.forms.subscription import SubscriptionForm, UpdateSubscriptionForm
 from subs.models.enums.billing_period import BillingPeriod
@@ -132,7 +133,9 @@ class EditorView:
     asks_to_delete: bool = False
 
 
-def render_dashboard(*, sort: str | None = None, editor: EditorView | None = None) -> str:
+def render_dashboard(
+    *, sort: str | None = None, editor: EditorView | None = None, login_form: LoginForm | None = None
+) -> str:
     today = local_today(current_app.config["TIMEZONE"])
     data = build_dashboard_data(subscription_repository.get_all_subscriptions(), today)
     match sort:
@@ -148,6 +151,8 @@ def render_dashboard(*, sort: str | None = None, editor: EditorView | None = Non
         page=_page(data, sort, groups, today),
         owner=_owner_view(data, groups) if session.get("authenticated") else None,
         editor=editor,
+        login_form=login_form or LoginForm(),
+        login_open=login_form is not None,
     )
 
 

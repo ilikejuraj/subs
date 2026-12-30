@@ -5,13 +5,13 @@ from flask import (
     current_app,
     flash,
     redirect,
-    render_template,
     session,
     url_for,
 )
 from werkzeug import Response
 from werkzeug.security import check_password_hash
 
+from subs.dashboard_page import render_dashboard
 from subs.forms.auth import LoginForm
 
 bp = Blueprint("auth", __name__)
@@ -32,11 +32,11 @@ def login() -> Response | str:
 
         cast(list[str], form.passphrase.errors).append("Wrong passphrase. Try again.")
 
-    return render_template("auth/login.html", form=form)
+    return render_dashboard(login_form=form)
 
 
 @bp.post("/logout")
 def logout() -> Response:
     session.clear()
     flash("Logged out")
-    return redirect(url_for("auth.login"))
+    return redirect(url_for("subscriptions.index"))
