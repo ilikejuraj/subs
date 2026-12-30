@@ -27,7 +27,7 @@ Every PR must pass the `check` job. The boxes below come on top of it. Tick a bo
 
 | PR | State | Link |
 | --- | --- | --- |
-| 0 | Not started | |
+| 0 | In review | [#8](https://github.com/ilikejuraj/subs/pull/8) |
 | 1 | Not started | |
 | 2 | Not started | |
 | 3 | Not started | |
@@ -42,9 +42,9 @@ Every PR must pass the `check` job. The boxes below come on top of it. Tick a bo
 
 Files: `docs/`, `.coderabbit.yaml`.
 
-- [ ] Add `docs/` as it is.
-- [ ] Exclude `docs/prototypes/**` from CodeRabbit with `path_filters`. The prototypes are throwaway, and their size would bury real comments.
-- [ ] **Live.** `docs/prototypes` opens with `python3 -m http.server`, and the A2 links work.
+- [x] Add `docs/` as it is.
+- [x] Exclude `docs/prototypes/**` from CodeRabbit with `path_filters`. The prototypes are throwaway, and their size would bury real comments.
+- [x] **Live.** `docs/prototypes` opens with `python3 -m http.server`, and the A2 links work.
 
 ## PR 1: simplify
 
