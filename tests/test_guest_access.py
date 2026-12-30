@@ -284,7 +284,11 @@ def test_guest_page_without_subscriptions(app: Flask, repository: Repository) ->
 def test_guest_page_of_free_subscriptions(app: Flask, repository: Repository) -> None:
     repository.rows.append(make_subscription(cost=Decimal(0)))
 
-    assert "Netflix Entertainment" in _list(read_page(app.test_client().get("/?sort=cost")))[2]
+    page = read_page(app.test_client().get("/?sort=cost"))
+    assert "Netflix Entertainment" in _list(page)[2]
+    assert page.find_all("ul", class_="shares") == []
+    months = page.find("ol", class_="months").find_all("li")
+    assert [month.text.split()[1] for month in months] == ["1"] * 12
 
 
 @pytest.mark.parametrize("passphrase", [None, "", "wrong"])

@@ -111,17 +111,19 @@
       {% endfor %}
     </div>
 
-    {% if page.categories %}
+    {% if page.active_count %}
       <div class="side">
-        <section>
-          <h2>{{ "Each month by category" if owner else "Spending by category" }}</h2>
-          <div class="stack" aria-hidden="true">{% for category in page.categories %}<i data-category="{{ category.name }}" style="flex: {{ category.percent }}"></i>{% endfor %}</div>
-          <ul class="shares">
-            {% for category in page.categories %}
-              <li><i class="mark" data-category="{{ category.name }}"></i><span>{{ category.name }}</span><span>{{ category.percent }}%</span>{% if owner %}<span>{{ owner.category_totals[category.name] }}</span>{% endif %}</li>
-            {% endfor %}
-          </ul>
-        </section>
+        {% if page.categories %}
+          <section>
+            <h2>{{ "Each month by category" if owner else "Spending by category" }}</h2>
+            <div class="stack" aria-hidden="true">{% for category in page.categories %}<i data-category="{{ category.name }}" style="flex: {{ category.percent }}"></i>{% endfor %}</div>
+            <ul class="shares">
+              {% for category in page.categories %}
+                <li><i class="mark" data-category="{{ category.name }}"></i><span>{{ category.name }}</span><span>{{ category.percent }}%</span>{% if owner %}<span>{{ owner.category_totals[category.name] }}</span>{% endif %}</li>
+              {% endfor %}
+            </ul>
+          </section>
+        {% endif %}
         <section>
           <h2>{{ "Next 12 months" if owner else "Charges by month" }}</h2>
           <ol class="months">
