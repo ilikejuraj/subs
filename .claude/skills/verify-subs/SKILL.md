@@ -27,7 +27,7 @@ $S launch --empty   # migrated, no subscriptions
 
 - Flask runs without a reloader. After changing Python, templates or migrations, run `cleanup` and `launch` again. Vite serves JS and CSS changes live; reload with `goto`.
 - One instance per checkout. A second `launch` is refused, so do not drive an instance another agent is using. Separate worktrees can run at the same time.
-- Vite runs only once per checkout. While `bun run dev` runs in this one, `launch` fails with "Found another Vite dev process". Ask the owner to stop that server, or launch from a separate worktree.
+- Vite runs only once per checkout. While `bun run dev` runs in this one, `launch` fails with "Found another Vite dev process". Ask the owner to stop that server, or launch from a separate worktree. A new worktree has only what is committed. Copy your uncommitted changes into it before `launch`, and compare `git diff` in both.
 
 The seed (`scripts/seed.sql`):
 
