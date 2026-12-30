@@ -27,8 +27,8 @@ Every PR must pass the `check` job. The boxes below come on top of it. Tick a bo
 
 | PR | State | Link |
 | --- | --- | --- |
-| 0 | In review | [#8](https://github.com/ilikejuraj/subs/pull/8) |
-| 1 | Not started | |
+| 0 | Merged | [#8](https://github.com/ilikejuraj/subs/pull/8) |
+| 1 | In review | [#9](https://github.com/ilikejuraj/subs/pull/9) |
 | 2 | Not started | |
 | 3 | Not started | |
 | 4 | Not started | |
@@ -50,11 +50,11 @@ Files: `docs/`, `.coderabbit.yaml`.
 
 Files: `repositories/subscription.py`, `forms/`, `formatting.py`, `services/`, `blueprints/subscriptions.py`, `package.json`, `tests/`.
 
-- [ ] Apply items 1 to 8 and 10 to 13 from [simplifications.md](simplifications.md).
-- [ ] **Unit.** The existing tests pass. Only the tests named in that file change.
-- [ ] **Live.** Save the dashboard HTML and the calendar feed from `verify-subs` before the change. Both are identical after it, once you remove the CSRF inputs, the port, the calendar token, and `DTSTAMP`.
-- [ ] **Live.** A post without a CSRF token to logout and to delete returns 400.
-- [ ] **Perf.** The dashboard's response time with the seed data is not more than 10% slower than on `main`.
+- [x] Apply items 1 to 8 and 10 to 13 from [simplifications.md](simplifications.md).
+- [x] **Unit.** The existing tests pass. Only the tests named in that file change.
+- [x] **Live.** Save the dashboard HTML and the calendar feed from `verify-subs` before the change. Both are identical after it, once you remove the CSRF inputs, the port, the calendar token, and `DTSTAMP`.
+- [x] **Live.** A post without a CSRF token to logout and to delete returns 400.
+- [x] **Perf.** The dashboard's response time with the seed data is not more than 10% slower than on `main`.
 
 ## PR 2: remove-link
 
