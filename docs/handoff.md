@@ -41,7 +41,7 @@ If the deploy succeeds but production is broken, undo it first and look for the 
 
 **Never remove a migration file, not even in an undo.** The database remembers the last migration it ran. If that file is gone, `flask db upgrade` fails and no deploy works anymore. PR 5 and PR 7 contain migrations, so do not use a plain `gh pr revert` for them. For PR 5, undo the code but keep the migration file and the two columns in the model. PR 7 cannot be undone this way, because the data is gone. Stop and tell the owner.
 
-**Going back to a version before PR 6 can bring old logins back,** because that version reads the login from the session. Ask the owner to set a new `SECRET_KEY` in Vercel at the same time. Going back to a version before PR 5 also breaks saving a subscription that has a website such as `voyo.sk` in the icon field, until that field is cleared.
+**Going back to a version before PR 6 can bring old logins back,** because that version reads the login from the session. Ask the owner to set a new `SECRET_KEY` in Vercel before that deploy starts, because a running deployment keeps the old value. Going back to a version before PR 5 also breaks saving a subscription that has a website such as `voyo.sk` in the icon field, until that field is cleared.
 
 ## When you may merge
 

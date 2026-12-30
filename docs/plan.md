@@ -197,7 +197,7 @@ Files: `src/subs/services/icons.py`, `tests/`, `docs/specs/icons.md`, `.claude/s
 - [ ] **Unit.** A large picture gets smaller, a small one stays as it is, and transparency survives.
 - [ ] **Live.** The icons look the same on an iPhone screen, in light and dark mode.
 - [ ] **Perf.** Measure the size of the page before and after with the same icons.
-- [ ] After the deploy, the owner runs `refresh-icons` once more.
+- [ ] After the deploy, the owner runs `refresh-icons` once more, from an up-to-date `main`. Code from before PR 7 stops at the first service that it finds nothing for.
 
 ## PR 8: close
 
