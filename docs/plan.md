@@ -29,8 +29,8 @@ Every PR must pass the `check` job. The boxes below come on top of it. Tick a bo
 | --- | --- | --- |
 | 0 | Merged | [#8](https://github.com/ilikejuraj/subs/pull/8) |
 | 1 | Merged | [#9](https://github.com/ilikejuraj/subs/pull/9) |
-| 2 | In review | [#10](https://github.com/ilikejuraj/subs/pull/10) |
-| 3 | Not started | |
+| 2 | Merged | [#10](https://github.com/ilikejuraj/subs/pull/10) |
+| 3 | In review | [#11](https://github.com/ilikejuraj/subs/pull/11) |
 | 4 | Not started | |
 | 4b | Not started | |
 | 5 | Not started | |
@@ -71,11 +71,11 @@ Files: `forms/subscription.py`, `forms/editor.py`, `services/subscription.py`, `
 
 Files: `services/subscription.py`, `services/calendar.py`, `services/dashboard.py`, `tests/test_recurrence.py`, `tests/test_calendar_service.py`.
 
-- [ ] Apply item 9.
-- [ ] **Unit.** Every expected date in `test_recurrence.py` stays the same. Only the calls change.
-- [ ] **Unit.** A throwaway script compares old and new results for 20,000 random schedules. It finds no difference.
-- [ ] **Live.** The calendar feed from `verify-subs` is identical before and after, without `DTSTAMP`.
-- [ ] **Perf.** Building the feed for the seed data is not more than 10% slower than on `main`.
+- [x] Apply item 9.
+- [x] **Unit.** Every expected date in `test_recurrence.py` stays the same. Only the calls change.
+- [x] **Unit.** A throwaway script compares old and new results for 20,000 random schedules. It finds no difference.
+- [x] **Live.** The calendar feed from `verify-subs` is identical before and after, without `DTSTAMP`.
+- [x] **Perf.** Building the feed for the seed data is not more than 10% slower than on `main`.
 
 ## PR 4: new UI
 
