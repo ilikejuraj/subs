@@ -12,6 +12,7 @@ from werkzeug import Response
 from werkzeug.security import check_password_hash
 
 from subs.dashboard_page import render_dashboard
+from subs.extensions import csrf
 from subs.forms.auth import LoginForm
 from subs.login import forget_login, is_owner, remember_login
 
@@ -38,6 +39,7 @@ def login() -> Response | str:
 
 
 @bp.post("/logout")
+@csrf.exempt  # The token of an old page has expired, and logging out must still work.
 def logout() -> Response:
     session.clear()
     flash("Logged out")

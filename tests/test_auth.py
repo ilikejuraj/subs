@@ -47,7 +47,7 @@ def test_rejected_login_keeps_editor_private(app: Flask, repository: Repository)
     assert client.get_cookie("login") is None
 
 
-@pytest.mark.parametrize("path", ["/login", "/logout", "/subscriptions/add", "/subscriptions/1/remove"])
+@pytest.mark.parametrize("path", ["/login", "/subscriptions/add", "/subscriptions/1/remove"])
 def test_csrf_rejection_renders_error_without_changes(
     app: Flask, authenticated_client: FlaskClient, repository: Repository, path: str
 ) -> None:
@@ -59,6 +59,39 @@ def test_csrf_rejection_renders_error_without_changes(
     assert "Your form has expired or could not be verified." in read_page(response).find("main").text
     assert authenticated_client.get("/subscriptions/add").status_code == 200
     repository.commit.assert_not_called()
+
+
+def test_logout_needs_no_token(app: Flask, authenticated_client: FlaskClient) -> None:
+    app.config["WTF_CSRF_ENABLED"] = True
+
+    _assert_logs_out(authenticated_client, {})
+
+
+def test_logout_works_from_a_page_that_is_older_than_its_token(
+    app: Flask, repository: Repository, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = app.test_client()
+    now, hour = TimestampSigner("key").get_timestamp(), 60 * 60
+    with monkeypatch.context() as clock:
+        clock.setattr(TimestampSigner, "get_timestamp", lambda _self: now - 2 * hour)
+        client.post("/login", data={"passphrase": TEST_PASSPHRASE})
+        app.config["WTF_CSRF_ENABLED"] = True
+        csrf_token = read_page(client.get("/subscriptions/add")).find("input", id="csrf_token").value
+    form = {"csrf_token": csrf_token}
+    assert client.post("/subscriptions/add", data=form).status_code == 400
+
+    _assert_logs_out(client, form)
+
+
+def _assert_logs_out(client: FlaskClient, form: dict[str, str]) -> None:
+    assert client.get("/subscriptions/add").status_code == 200
+
+    response = client.post("/logout", data=form)
+
+    assert response.status_code == 302
+    assert response.headers["Location"] == "/"
+    assert client.get_cookie("login") is None
+    assert client.get("/subscriptions/add").headers["Location"] == "/login"
 
 
 def test_calendar_token_is_only_exposed_on_authenticated_dashboard(
