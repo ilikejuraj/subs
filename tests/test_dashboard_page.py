@@ -164,6 +164,18 @@ def test_access_note_belongs_to_the_shown_charge(client: FlaskClient, set_today:
     assert "Access renewed 4 Jan" in read_page(client.get("/")).find("header").text
 
 
+def test_cancelled_row_can_end_close_to_the_last_possible_date(
+    authenticated_client: FlaskClient, repository: Repository
+) -> None:
+    repository.rows.append(make_subscription(active=False, end_date=date(9999, 12, 30), billing_date_offset=10))
+
+    assert _list(read_page(authenticated_client.get("/"))) == [
+        "Later",
+        "30 Dec 9999",
+        "N | Netflix | Entertainment, ends | monthly | mBank MasterCard | 12.90€",
+    ]
+
+
 @pytest.mark.parametrize(
     ("today", "expected"),
     [(date(2027, 1, 31), "Today Sunday 31 January"), (date(2027, 1, 30), "Tomorrow Sunday 31 January")],

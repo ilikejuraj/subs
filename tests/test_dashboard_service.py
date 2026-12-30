@@ -224,3 +224,11 @@ def test_next_12_months_keep_a_subscription_that_starts_on_the_first_of_a_month(
     monthly = make_subscription(start_date=date(2027, 1, 1), billing_date_offset=0, cost=Decimal(4))
 
     assert len(_month_totals(date(2026, 12, 29), monthly)) == 12
+
+
+def test_next_12_months_keep_the_charges_before_the_last_possible_date() -> None:
+    subscription = make_subscription(
+        start_date=date(2027, 1, 1), billing_period=BillingPeriod.YEAR, billing_interval=7973, cost=Decimal(4)
+    )
+
+    assert _month_totals(date(2026, 12, 29), subscription) == {"2027-01": ["Entertainment 4"]}

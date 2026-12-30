@@ -173,9 +173,12 @@ def _next_12_months(subscriptions: Iterable[Subscription], as_of: date) -> tuple
     after = first + relativedelta(months=12)
     for subscription in subscriptions:
         # Listed from today and only then split by month, because a charge on as_of itself can count as paid.
-        for day in takewhile(lambda day: day < after, get_schedule(subscription).billing_dates(as_of)):
-            if day >= first:
-                months[day.replace(day=1)][subscription.category] += subscription.cost
+        try:
+            for day in takewhile(lambda day: day < after, get_schedule(subscription).billing_dates(as_of)):
+                if day >= first:
+                    months[day.replace(day=1)][subscription.category] += subscription.cost
+        except OverflowError, ValueError:  # past the year 9999
+            continue
     return tuple(MonthlyCharges(month, by_category) for month, by_category in months.items())
 
 

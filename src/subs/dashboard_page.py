@@ -241,7 +241,10 @@ def _public_row(row: SubscriptionRow, sort: str, today: date) -> PublicRow:
         ending = "ends"
     else:
         ending = None if sort == "date" else "ended"  # sorted by date, the heading says it
-    access_date = row.event_date + timedelta(days=subscription.billing_date_offset)
+    access_note = None
+    if subscription.active and subscription.billing_date_offset:
+        access_date = row.event_date + timedelta(days=subscription.billing_date_offset)
+        access_note = f"Access {'renewed' if access_date < today else 'renews'} {format_day(access_date)}"
     return PublicRow(
         id=subscription.id,
         service=subscription.service,
@@ -251,11 +254,7 @@ def _public_row(row: SubscriptionRow, sort: str, today: date) -> PublicRow:
         icon=subscription.image_url,
         schedule=_schedule_words(subscription),
         ending=ending,
-        access_note=(
-            f"Access {'renewed' if access_date < today else 'renews'} {format_day(access_date)}"
-            if subscription.active and subscription.billing_date_offset
-            else None
-        ),
+        access_note=access_note,
     )
 
 
