@@ -1,6 +1,8 @@
 # Simplifications
 
-Everything here keeps the app's behavior the same unless the row says otherwise. Line numbers are from commit `4adaacd`.
+Status: done in PR 1 to 4 and PR 7 of [plan.md](plan.md). "Today" is commit `4adaacd`, before the overhaul.
+
+Everything here keeps the app's behavior the same unless the row says otherwise.
 
 ## Do first, before the new UI
 

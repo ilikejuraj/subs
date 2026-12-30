@@ -1,6 +1,6 @@
 # Overhaul plan
 
-Status: ready. All decisions are settled in [decisions.md](decisions.md). [handoff.md](handoff.md) says how to run this plan.
+Status: finished. The decisions are in [decisions.md](decisions.md). [handoff.md](handoff.md) says how this plan was run.
 
 PR 0 to PR 8, plus the small PRs 4b, 7b and 7c, one at a time, in this order. The next one starts only after the previous one is reviewed, merged, and deployed. Each one leaves production working.
 

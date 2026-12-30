@@ -1,6 +1,6 @@
 # Service icons
 
-Status: settled. The lookup ran against 60 services. The database columns, the editor preview, and the refresh command are not built.
+Status: built. The numbers about 60 icons are from the spike.
 
 ## Behavior
 
@@ -64,7 +64,7 @@ Request `https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/<slug>.svg`
 
 ## Storage
 
-Add one nullable `icon` text column that holds a data URI. The page puts it straight into `<img src>`, so there is no icon route and no extra request. An SVG inside `<img>` cannot run scripts.
+One nullable `icon` text column holds a data URI. The page puts it straight into `<img src>`, so there is no icon route and no extra request. An SVG inside `<img>` cannot run scripts.
 
 The 60 icons total 111 KB. The median is 1.2 KB and the largest is 17 KB.
 
@@ -102,9 +102,9 @@ Do not choose the family by area alone. Canva would turn from purple to cyan, an
 
 A logo comes out black when step 1 ignores all its pixels.
 
-This needs two new Python packages. `resvg-py` draws SVG files, has an MIT license, and is 1.5 MB. Pillow reads PNG, WebP, and ICO files. The browser could do the same work without them, but then `refresh-icons` could not fill in the colors of your existing subscriptions.
+This uses two Python packages. `resvg-py` draws SVG files, has an MIT license, and is 1.5 MB. Pillow reads PNG, WebP, and ICO files. The browser could do the same work without them, but then `refresh-icons` could not fill in the colors of your existing subscriptions.
 
-The code is in [spikes.md](../spikes.md).
+The code is in `services/icons.py`.
 
 ## Colors around the logo color
 
@@ -132,8 +132,8 @@ A very dark logo is one whose red, green, and blue values are all below 48. It k
 
 ## Editor preview
 
-The editor asks `GET /subscriptions/preview`, which [frontend.md](frontend.md#the-editor-preview) describes. This work adds the icon and the header colors to its answer. The server looks an icon up only when the request has the header `Look-Up-Icon`. A link, a form or an image on another website cannot send a header, and a script there needs a CORS permission that Subs never gives. Python stays the only place that knows the letter rule and the color rule.
+The editor asks `GET /subscriptions/preview`, which [frontend.md](frontend.md#the-editor-preview) describes. The server looks an icon up only when the request has the header `Look-Up-Icon`. A link, a form or an image on another website cannot send a header, and a script there needs a CORS permission that Subs never gives. Python stays the only place that knows the letter rule and the color rule.
 
 ## Existing subscriptions
 
-Add a `flask --app app refresh-icons` command that runs the lookup for every row. Run it once after the release. Do not do network requests in a migration.
+`flask --app app refresh-icons` runs the lookup for every row. A migration must not make network requests.

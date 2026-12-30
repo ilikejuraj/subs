@@ -1,6 +1,6 @@
 # Guest access
 
-Status: settled. The design ran as a spike against a copy of the app, and its tests pass.
+Status: built. `tests/test_guest_access.py` has the tests.
 
 ## What each person gets
 
@@ -66,8 +66,6 @@ The real `PublicRow` also needs the schedule, the access date for the note, the 
 
 ## Tests that must exist
 
-The spike has all four.
-
 1. A guest visits every reachable page, including a wrong login and a blocked update. The body and headers contain no amount, payment method, `€`, calendar path, or token.
 2. The owner's page contains those same values. Without this test, the first one could pass on an empty page.
 3. A loop over `app.url_map` asserts that every endpoint outside the public set redirects to `/login`, for every method. New routes are covered automatically.
@@ -75,15 +73,13 @@ The spike has all four.
 
 I checked that the tests can fail by adding four faults: owner data sent to everyone, a payment method in a `title` attribute, the editor route opened, and the delete route opened. The tests caught all four.
 
-Nine existing tests need changes. Some expect `/` to redirect, and others read the old template.
-
 ## What guests can still work out
 
 - One known price reveals the approximate scale. If Netflix costs 13.99€ and is 9% of spending, the total is roughly 155€ a month. You accepted this. Whole percents keep it approximate.
 - A subscription that has not started yet shows its first charge, which is its start date.
 - One known price and the percents give the other prices within about ±12%. Somebody who saves the page after each change of the list gets closer. In a simulation it was about ±2% after 15 changes. You accepted this too.
 - A login cookie that was copied before the logout still works for up to 31 days after the login, because the server keeps no list of logins. A new `SECRET_KEY` ends every login at once.
-- The page now queries the database for every visitor. Today a visitor without a login never reaches the database.
+- The page now queries the database for every visitor. Before, a visitor without a login never reached the database.
 
 ## What stays in the owner's browser after a logout
 

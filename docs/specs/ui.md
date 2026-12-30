@@ -1,6 +1,6 @@
 # UI
 
-Status: settled. Build A2. The end of this file explains how it was chosen.
+Status: built. The design is A2, and the end of this file explains how it was chosen.
 
 ## The design
 

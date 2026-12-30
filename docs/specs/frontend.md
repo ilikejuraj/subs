@@ -1,6 +1,6 @@
 # Frontend stack
 
-Status: settled. Built twice as a spike and compared in a browser.
+Status: built. The comparison is from two spikes, and "today" in it is the app before the overhaul.
 
 ## Recommendation
 
@@ -47,25 +47,22 @@ The cost is one request each time the editor opens. I have not measured that in 
 
 While you type, the prototype shows the icon, the next charges, and the end date after you choose Cancelled. Python must stay the only place that knows the date and icon rules, so the browser asks the server.
 
-`GET /subscriptions/preview` takes the form's current values and returns JSON with the letters, up to three next charge dates, and the end date. If the subscription is already cancelled, the answer keeps its saved end date and does not calculate a new one, so the request also carries the subscription's ID. The icons pull request adds the icon and the header colors to the same answer. A lookup can take seconds, so only a second request with the header `Look-Up-Icon` starts one. A value that is not valid yet returns `null` for its part, not an error. The route is owner-only, because routes are closed by default. The editor waits 200 ms after the last key before it asks.
-
-This route is new since the spike and has not been tried.
+`GET /subscriptions/preview` takes the form's current values and returns JSON with the letters, up to three next charge dates, and the end date. If the subscription is already cancelled, the answer keeps its saved end date and does not calculate a new one, so the request also carries the subscription's ID. A lookup can take seconds, so only a second request with the header `Look-Up-Icon` starts one. Its answer also has the icon and the header colors. A value that is not valid yet returns `null` for its part, not an error. The route is owner-only, because routes are closed by default. The editor waits 200 ms after the last key before it asks.
 
 ## Two traps the spike found
 
 - **Disabled fields are not submitted.** If you edit the cost and then choose Cancelled, the edit is lost. Keep a `formdata` listener that adds the locked fields back. Without it, the test fails. The category is a group of radio buttons, so add back only the checked one. Adding all of them would always save Professional.
-- **`type="date"` needs ISO dates.** The form renders `31.01.2026`, and the browser silently turns that into an empty field. Change the form's format to `%Y-%m-%d`, which also gives the iPhone date picker. The `verify-subs` recipes type `DD.MM.YYYY` today and must change with it.
+- **`type="date"` needs ISO dates.** A browser silently turns `31.01.2026` into an empty field. Keep the form's format at `%Y-%m-%d`, which also gives the iPhone date picker.
 
 ## Files
 
 	assets/main.ts        entry, touch listener, calendar link
+	assets/login.ts       open the login form, send it with a new token
 	assets/editor.ts      open, close, lock, preview, delete
 	assets/notify.ts      fade the notification in and out
 	assets/dom.ts         typed element lookup
 	assets/app.css        tokens, then page parts
 
-- Remove `tailwindcss`, `@tailwindcss/vite`, `daisyui`, and `chart.js`.
-- Add `typescript` and an `npm run typecheck` script, and run it in `.github/workflows/ci.yml`.
 - Keep the built names `main.js` and `main.css`. `src/subs/assets.py` hardcodes them.
 - Update `_ENTRYPOINT` in `src/subs/assets.py` and `input` in `vite.config.mjs` together.
 
@@ -75,4 +72,3 @@ Turn on `strict` and `noUncheckedIndexedAccess`. The rules that matter for this 
 
 - No `as` casts. Look up elements with a helper that checks the class and throws. Narrow `event.target` with `instanceof`.
 - Treat a `fetch` response as `unknown` until it is checked. The editor preview is the only JSON the browser reads.
-- Do not convert the current modules. `chart.mjs`, `theme.mjs`, `clipboard.mjs`, `controls.mjs`, `editor.mjs`, and `subscriptions.mjs` are all replaced.
