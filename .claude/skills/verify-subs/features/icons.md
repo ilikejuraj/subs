@@ -23,12 +23,20 @@ Preconditions:
 
 - Logged in, with exactly the four subscriptions of the seed. The delete recipe leaves them.
 
+- **Refresh.** Needs the network. No subscription has an icon yet. Run `$S refresh-icons`. It prints one line for each subscription, in order of name:
+  - `Cloud Storage: nothing found, shows letters`
+  - `Course Platform: nothing found, shows letters`
+  - `Netflix: icon found`
+  - `Print Magazine: nothing found, shows letters`
+
+  Run `$S sql "SELECT service, image_url, left(icon, 26) AS icon, icon_color FROM subscriptions ORDER BY service" --save icons-refresh`: Netflix has an SVG and a color, and no `image_url`. The others have nothing. Run `$S goto /`, `$S check --css 'a.row:has-text("Netflix") .icon img'` and `$S proof icons-refresh`.
+- **Only the app looks up.** Another website can open an address, but it cannot send the header `Look-Up-Icon`. Run `$S goto '/subscriptions/preview?service=Spotify&look_up_icon=1'`, then `$S check --text '"icon":null' --loose`.
 - **By name.** Needs the network. Run:
   - `$S goto /subscriptions/add`
   - `$S check --text "Type a name to look for an icon."`
   - `$S fill --label Service --value Spotify`
   - `$S check --text "Icon found for Spotify."`
-  - `$S check --css '#subscription-editor form[data-logo=bright][style*="--logo: #1ed760"] .icon img[src^="data:image/svg+xml;base64,"]'`
+  - `$S check --css '#subscription-editor form[data-logo=bright][style*="--logo: #1ed760"] .icon:not(.full) img[src^="data:image/svg+xml;base64,"]'`
   - `$S fill --label "Cost in €" --value 12.99`
   - `$S click --css '#save-subscription' --then-text "Spotify added"`
   - `$S sql "SELECT service, image_url, left(icon, 26) AS icon, icon_color FROM subscriptions WHERE service = 'Spotify'" --save icons-name`: no `image_url`, an SVG and `#1ed760`.
@@ -45,10 +53,10 @@ Preconditions:
   - `$S click --role link --name Voyo --loose --then-text "Edit"`
   - `$S fill --label Icon --value '{fixtures}/large-icon.png'`
   - `$S check --text "Using your image link."`
-  - `$S check --css '#subscription-editor form[style*="--logo: #df2b4b"] .icon img[src^="data:image/webp;base64,"]'`
-  - `$S proof icons-large`: a sharp red circle on white fills the tile.
+  - `$S check --css '#subscription-editor form[style*="--logo: #df2b4b"] .icon.full img[src^="data:image/webp;base64,"]'`
+  - `$S proof icons-large`: a sharp red circle, about 46 of the 64 px of the tile wide.
   - `$S click --css '#save-subscription' --then-text "Voyo saved"`
-  - `$S sql "SELECT service, left(icon, 23) AS icon, length(icon) < 5000 AS is_small, icon_color FROM subscriptions WHERE service = 'Voyo'" --save icons-large`: a small WebP and `#df2b4b`.
+  - `$S sql "SELECT service, left(icon, 23) AS icon, length(icon) BETWEEN 3000 AND 5000 AS is_small, icon_color FROM subscriptions WHERE service = 'Voyo'" --save icons-large`: a WebP, `t` and `#df2b4b`. A copy of 128 px or of 256 px gives `f`.
 - **Failed lookup.** The new icon field has no icon, so the old one must go. Run:
   - `$S click --role link --name Voyo --loose --then-text "Edit"`
   - `$S fill --label Icon --value '{fixtures}/missing.svg'`
@@ -56,11 +64,15 @@ Preconditions:
   - `$S check --css '#subscription-editor form[data-logo]' --absent`
   - `$S click --css '#save-subscription' --then-text "Voyo saved"`
   - `$S sql "SELECT service, icon, icon_color FROM subscriptions WHERE service = 'Voyo'" --save icons-failed`: no icon and no color.
-  - `$S check --css '.icon:text-is("V")'`
-- **Header color.** Netflix is charged every day here, so it is always the next charge. Run:
+  - `$S check --css 'a.row:has-text("Voyo") .icon:text-is("V")'`
+- **Header color.** Netflix is charged every day here, so it is always the next charge. The icon also survives a rejected save. Run:
   - `$S goto /subscriptions/1`
   - `$S fill --label Icon --value '{fixtures}/icon.svg'`
   - `$S check --text "Using your image link."`
+  - `$S fill --label "Cost in €" --value ''`
+  - `$S click --css '#save-subscription' --then-text "Enter an amount, like 9.99."`
+  - `$S check --css '#subscription-editor form[style*="--logo: #df2b4b"] .icon img'`
+  - `$S fill --label "Cost in €" --value 12.90`
   - `$S fill --label "Repeats every" --value 1`
   - `$S select --css '[name=billing_period]' --value day`
   - `$S click --css '#save-subscription' --then-text "Netflix saved"`
@@ -86,18 +98,13 @@ Preconditions:
   - `$S click --role link --name "Delete subscription" --then-text "Delete Voyo? You can't undo this."`
   - `$S click --role button --name Delete --then-text "Voyo deleted"`
   - `$S check --css '.toast[data-logo=bright] .icon:text-is("V")'`
-- **Restore.** Run:
+- **Restore.** Needs the network. An empty icon field brings back the icon by name. Run:
   - `$S goto /subscriptions/1`
   - `$S fill --label Icon --value ''`
+  - `$S check --text "Icon found for Netflix."`
   - `$S select --css '[name=billing_period]' --value month`
   - `$S click --css '#save-subscription' --then-text "Netflix saved"`
-- **Refresh.** Needs the network. Run `$S refresh-icons`. It prints one line for each subscription, in any order:
-  - `Netflix: icon found`
-  - `Cloud Storage: nothing found, shows letters`
-  - `Course Platform: nothing found, shows letters`
-  - `Print Magazine: nothing found, shows letters`
-
-  Run `$S sql "SELECT service, image_url, left(icon, 26) AS icon, icon_color FROM subscriptions ORDER BY service" --save icons-refresh`: Netflix has an icon and no `image_url`, and the others have nothing. Run `$S goto /` and `$S proof icons-refresh`.
+  - `$S sql "SELECT image_url, left(icon, 26) AS icon, billing_period FROM subscriptions WHERE service = 'Netflix'" --save icons-restore`: no `image_url`, an SVG and `month`.
 
 ## Gotchas
 

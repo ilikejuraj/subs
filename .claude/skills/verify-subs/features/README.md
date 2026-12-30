@@ -35,5 +35,5 @@ Each file has an H1, one paragraph, then exactly these H2s: `Sub-features`, `How
 - [Add a subscription](./add-subscription.md) covers the editor for a new subscription, the preview while typing, an image link, validation, duplicates and the notification.
 - [Edit, cancel and reactivate](./edit-subscription.md) covers the editor, its addresses, locked fields, an ended subscription and the same steps without JavaScript.
 - [Delete a subscription](./delete-subscription.md) covers the question before deleting, with and without JavaScript.
-- [Icons](./icons.md) covers the lookup by name, website and image link, the colors from the logo, the notification and `refresh-icons`.
+- [Icons](./icons.md) covers the lookup by name, website and image link, the small copy of a large picture, the colors from the logo, the notification and `refresh-icons`.
 - [Calendar feed](./calendar-feed.md) covers copying the link and the events it serves.

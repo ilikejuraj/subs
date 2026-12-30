@@ -19,7 +19,13 @@ Preconditions:
 - Logged in for `feed-copy`. The other steps need no session.
 
 - **Copy.** Run `$S click --role link --name "Copy calendar link" --then-text "Calendar link copied"`, then `$S clipboard`. It prints `http://localhost:<port>/calendar/<token>.ics`.
-- **Read.** Run `$S feed --save feed-events`. It prints `HTTP 200 text/calendar; charset=utf-8` and one `YYYYMMDD <service>` line per event. With the seed: Netflix falls on the last day of each month; Cloud Storage appears once, on 18 March (twice if today is 18 March, because both ends of the window count); Course Platform appears every 14 days; Print Magazine appears once, 20 days after launch.
+- **Read.** Run `$S feed --save feed-events`. It prints `HTTP 200 text/calendar; charset=utf-8` and one `YYYYMMDD <service>` line per event. With the seed: Netflix falls on the last day of each month, 12 times (13 if the window starts and ends on such a day); Cloud Storage appears once, on 18 March (twice if today is 18 March, because both ends of the window count); Course Platform appears every 14 days, 26 or 27 times; Print Magazine appears once, 20 days after launch.
+- **Details.** Run `grep -E '^(NAME|DESCRIPTION)' <file> | sort -u` with the path that `feed` printed. It prints these five lines, and `\n` is written as text:
+  - `NAME:Subscriptions`
+  - `DESCRIPTION:Entertainment\nEvery month\n12.90€\nmBank MasterCard`
+  - `DESCRIPTION:Entertainment\nEvery month\n7.50€\nmBank VISA`
+  - `DESCRIPTION:Essential\nEvery year\n120.00€\nmBank VISA`
+  - `DESCRIPTION:Professional\nEvery 2 weeks\n10.00€\nmBank MasterCard`
 - **Follow the copied link.** Run `$S feed --path /calendar/<token>.ics` with the path from the clipboard. The events are the same.
 - **Wrong link.** Run `$S feed --path /calendar/wrong.ics --expect-status 404`. It prints `HTTP 404 text/html; charset=utf-8`.
 
@@ -30,4 +36,4 @@ Preconditions:
 - Without JavaScript the button is a plain link to the feed.
 - The window starts today, so a renewal due today is included, except the very first charge of a subscription with no offset that starts today.
 - The token is random for each launch, and it appears in the evidence. Never use a real feed link here.
-- The file from `--save` also has the category, the schedule, the cost and the payment method of each event. The printed lines do not.
+- `feed` prints only the date and the service of each event. The other details are in the file from `--save`.

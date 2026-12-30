@@ -1,6 +1,6 @@
 # Spike source
 
-Throwaway code that worked, kept as a reference. Do not copy it unchanged. The guest and editor spikes are older than some decisions. They still contain the service link, client-side sorting, and the old date format. The guest spike ran on a copy of the app at commit `4adaacd`, and the frontend spike ran on the app's real forms and services with a list instead of a database.
+Throwaway code that worked, kept as a reference. Do not copy it unchanged. The guest and editor spikes are older than some decisions. They still contain the service link, client-side sorting, the old date format, and the old addresses of the editor. The guest spike ran on a copy of the app at commit `4adaacd`, and the frontend spike ran on the app's real forms and services with a list instead of a database.
 
 ## Guest access: the page module
 

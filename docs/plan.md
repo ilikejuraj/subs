@@ -1,6 +1,6 @@
 # Overhaul plan
 
-Status: ready. All decisions are settled in [decisions.md](decisions.md). [handoff.md](handoff.md) says how to run this plan.
+Status: finished. The decisions are in [decisions.md](decisions.md). [handoff.md](handoff.md) says how this plan was run.
 
 PR 0 to PR 8, plus the small PRs 4b, 7b and 7c, one at a time, in this order. The next one starts only after the previous one is reviewed, merged, and deployed. Each one leaves production working.
 
@@ -39,8 +39,8 @@ Every PR must pass the `check` job. The boxes below come on top of it. Tick a bo
 | 6 | Merged | [#15](https://github.com/ilikejuraj/subs/pull/15) |
 | 7 | Merged | [#16](https://github.com/ilikejuraj/subs/pull/16) |
 | 7b | Merged | [#17](https://github.com/ilikejuraj/subs/pull/17) |
-| 7c | In review | [#18](https://github.com/ilikejuraj/subs/pull/18) |
-| 8 | Not started | |
+| 7c | Merged | [#18](https://github.com/ilikejuraj/subs/pull/18) |
+| 8 | Merged | [#19](https://github.com/ilikejuraj/subs/pull/19) |
 
 ## PR 0: docs
 
@@ -162,7 +162,7 @@ Files: `src/subs/__init__.py`, `dashboard_page.py`, `blueprints/auth.py`, the te
 - [x] **Live.** Rows do not react to a guest's pointer or tap. The page looks finished without amounts.
 - [x] **Live.** Log in with a wrong and a right passphrase, then log out and press Back. No amount appears. Repeat it in Playwright's WebKit.
 - [x] **Live, by the owner, after the deploy.** Check what guests see, and repeat the logout test in Safari.
-- [x] **Live, in production.** Confirm that the Vercel Firewall still limits `POST /login`.
+- [x] **Live, in production.** Confirm that the Vercel Firewall still limits `POST /login`. The rule is switched on. Nobody tried repeated logins.
 - [x] **Perf.** The guest page is not slower than the owner page.
 
 ## PR 7: drop-link
@@ -195,21 +195,22 @@ Files: `src/subs/services/icons.py`, `tests/`, `docs/specs/icons.md`, `.claude/s
 
 - [x] Store a smaller copy of a large icon. The color of the logo stays the same.
 - [x] **Unit.** A large picture gets smaller, a small one stays as it is, and transparency survives.
-- [x] **Live.** The icons look the same on an iPhone screen, in light and dark mode.
+- [x] **Live.** The icons look the same on an iPhone screen, in light and dark mode. This was checked in Chromium and WebKit with the pixel density of an iPhone, not on a phone.
 - [x] **Perf.** Measure the size of the page before and after with the same icons.
-- [ ] After the deploy, the owner runs `refresh-icons` once more, from an up-to-date `main`. Code from before PR 7 stops at the first service that it finds nothing for.
+- [x] After the deploy, the owner runs `refresh-icons` once more, from an up-to-date `main`. Code from before PR 7 stops at the first service that it finds nothing for.
 
 ## PR 8: close
 
 Files: `.claude/skills/verify-subs/`, `docs/`.
 
-- [ ] Run the full pass of `/pstack:maintain-verification-skill` again, after PR 7 is deployed.
-- [ ] The guest page, the login form in the navbar, and the service icons have recipes.
-- [ ] Tick the owner and production boxes that are left, and finish the progress table.
-- [ ] Update the status lines in `docs/`, so they describe the finished app.
+- [x] Run the full pass of `/pstack:maintain-verification-skill` again, after PR 7 is deployed.
+- [x] The guest page, the login form in the navbar, and the service icons have recipes.
+- [x] Tick the owner and production boxes that are left, and finish the progress table.
+- [x] Update the status lines in `docs/`, so they describe the finished app.
 
-## What stays unproven until production
+## What only production can show
 
-- How long the editor takes to open over a mobile network.
-- The Vercel Firewall rule after login moves into the page.
-- Safari behavior. All prototype checks ran in Chromium.
+- The owner tried the page on an iPhone and the logout in Safari. Both were fine.
+- The owner confirmed in Vercel that the login limit is still switched on. Nobody has tried repeated logins against it.
+- Nobody has measured how long the editor takes to open over a mobile network.
+- Nobody has seen the small copy of a large icon in production. The owner removed the image links on the day of PR 7c, so the live page has only small SVG icons and letters.
