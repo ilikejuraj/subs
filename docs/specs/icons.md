@@ -78,7 +78,7 @@ The header and the editor take their color from the logo. The server reads it wh
 
 The rule has four steps:
 
-1. Draw the icon at 256 px and count its colors. Ignore white pixels and pixels that are not opaque.
+1. Draw the icon at 256 px and count its colors. Ignore pixels with an alpha of 250 or less. Ignore near-white pixels, where red, green, and blue are all 240 or more.
 2. If less than 12% of the logo has a tint, use its most common color. This gives black for GitHub Copilot and `#1a1d29` for Disney+.
 3. Otherwise find the main family of similar colors. Count each pixel by how vivid it is, so a small vivid shape can beat a large dull one.
 4. Average that family by area. If one shade fills at least 90% of the family, use that exact shade.
@@ -89,7 +89,7 @@ Do not average the whole logo. The red, blue, green, and yellow of Google would 
 
 Do not choose the family by area alone. Canva would turn from purple to cyan, and Mullvad VPN from yellow to navy.
 
-A logo that has only partly transparent pixels comes out black.
+A logo comes out black when all its pixels have an alpha of 250 or less.
 
 This needs two new Python packages. `resvg-py` draws SVG files, has an MIT license, and is 1.5 MB. Pillow reads PNG, WebP, and ICO files. The browser could do the same work without them, but then `refresh-icons` could not fill in the colors of your existing subscriptions.
 
