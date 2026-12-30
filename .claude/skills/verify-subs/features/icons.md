@@ -86,9 +86,9 @@ Preconditions:
   - `Netflix: icon found`
   - `Cloud Storage: nothing found, shows letters`
   - `Course Platform: nothing found, shows letters`
-  - `Print Magazine: icon found on the website of its old link, now in the icon field`
+  - `Print Magazine: nothing found, shows letters`
 
-  Run `$S sql "SELECT service, image_url, left(icon, 26) AS icon, icon_color FROM subscriptions ORDER BY service" --save icons-refresh`: Netflix has an icon and no `image_url`, Print Magazine has an icon and `economist.com`, and the others have nothing. Run `$S refresh-icons` once more: Print Magazine now says `icon found`. Run `$S goto /` and `$S proof icons-refresh`.
+  Run `$S sql "SELECT service, image_url, left(icon, 26) AS icon, icon_color FROM subscriptions ORDER BY service" --save icons-refresh`: Netflix has an icon and no `image_url`, and the others have nothing. Run `$S goto /` and `$S proof icons-refresh`.
 
 ## Gotchas
 
