@@ -12,7 +12,7 @@ S=.claude/skills/verify-subs/scripts/control-subs
 $S --help
 ```
 
-It is a self-contained `uv` script. PostgreSQL 16 and Playwright come from its inline dependencies, not from the project's. It needs `uv`, network access on first use, and Node 24 (directly or through `mise`).
+It is a self-contained `uv` script. PostgreSQL 16 and Playwright come from its inline dependencies, not from the project's. It needs `uv`, Bun, network access on first use, and Node 26 (directly or through `mise`).
 
 **Never verify with a plain `flask run`.** The checkout's `.env` can point at the real remote database. `control-subs` replaces every setting with disposable values and refuses to launch if `.env` or `.env.example` contains a key it does not know. If that happens, add a disposable value to `app_env()` in the script.
 

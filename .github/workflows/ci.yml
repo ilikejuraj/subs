@@ -28,7 +28,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
-          cache: npm
+      - uses: oven-sh/setup-bun@v2
       - uses: actions/setup-python@v7
         with:
           python-version-file: .python-version
@@ -47,6 +47,6 @@ jobs:
           PASSPHRASE_HASH: unused$unused$unused
           CALENDAR_FEED_TOKEN: ci-calendar-token-that-is-32-characters
           TIMEZONE: Europe/Bratislava
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm run build
+      - run: bun ci
+      - run: bun run typecheck
+      - run: bun run build

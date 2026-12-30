@@ -7,9 +7,9 @@ Subs is a personal, single-user subscription tracker: a server-rendered Flask ap
 ## Commands
 
 ```bash
-uv sync && npm install                          # install dependencies
+uv sync && bun install                          # install dependencies
 uv run flask --app app db upgrade               # apply migrations
-npm run dev                                     # Vite dev server on :5173 (run alongside Flask)
+bun run dev                                     # Vite dev server on :5173 (run alongside Flask)
 uv run flask run --debug                        # Flask dev server
 
 uv run pytest                                   # all tests
@@ -21,8 +21,8 @@ uv run ty check                                 # type check
 
 uv run flask --app app db migrate -m "message"  # autogenerate a migration
 uv run flask --app app refresh-icons            # look up the icon of every subscription again
-npm run build                                   # production assets into public/assets
-npm run typecheck                               # type check the TypeScript
+bun run build                                   # production assets into public/assets
+bun run typecheck                               # type check the TypeScript
 ```
 
 Local setup needs a `.env` copied from `.env.example`. `create_app` validates every setting at startup and raises if one is missing or malformed (the secret key and calendar token must be at least 32 characters; only PostgreSQL URLs are accepted).

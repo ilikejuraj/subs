@@ -103,8 +103,8 @@ def node_prefix() -> list[str]:
     ):
         return []
     if shutil.which("mise"):
-        return ["mise", "x", "node@24", "--"]
-    raise Failure("node is not runnable; install Node 24")
+        return ["mise", "x", "node@26", "--"]
+    raise Failure("node is not runnable; install Node 26")
 
 
 # --- processes -------------------------------------------------------------
@@ -241,7 +241,7 @@ def start(state: dict, *, seed: bool) -> None:
 
     def install_node_modules() -> None:
         if not (REPO / "node_modules/.bin/vite").exists():
-            checked([*node, "npm", "ci"], cwd=REPO, env=base_env())
+            checked(["bun", "ci"], cwd=REPO, env=base_env())
 
     def init_database() -> None:
         password_file = RUN / "pg-password"
