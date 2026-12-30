@@ -68,7 +68,7 @@ Add one nullable `icon` text column that holds a data URI. The page puts it stra
 
 The 60 icons total 111 KB. The median is 1.2 KB and the largest is 17 KB.
 
-Every load of the page sends all icons again, so Subs stores a small copy of a large picture. The shorter side of the copy has 192 px. That is the largest tile, 64 px, on a screen with 3 pixels per point. The shorter side counts, because a picture from the icon field fills its tile. The copy is a WebP with quality 85. A photo is stored upright, and an animation as its first picture.
+Every load of the page sends all icons again, so Subs stores a small copy of a large picture. The shorter side of the copy has 192 px. That is the largest tile, 64 px, on a screen with 3 pixels per point. The shorter side counts, because a picture from the icon field fills its tile. The copy is a lossless WebP. A photo is stored upright, and an animation as its first picture.
 
 These pictures are stored as they are:
 

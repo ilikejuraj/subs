@@ -252,7 +252,7 @@ def _small_copy(media_type: str, data: bytes) -> tuple[str, bytes]:
         picture = picture.convert("RGBA" if picture.has_transparency_data else "RGB")
         size = (round(picture.width * scale), round(picture.height * scale))
         profile = picture.info.get("icc_profile")
-        picture.resize(size, Image.Resampling.LANCZOS).save(file, "WEBP", quality=85, icc_profile=profile)
+        picture.resize(size, Image.Resampling.LANCZOS).save(file, "WEBP", lossless=True, icc_profile=profile)
     except _BROKEN_PICTURE_ERRORS as error:
         _logger.warning("An icon keeps its size, because the smaller copy failed: %s", type(error).__name__)
         return media_type, data

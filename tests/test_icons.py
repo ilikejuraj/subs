@@ -173,8 +173,8 @@ def test_large_picture_is_stored_small(size: tuple[int, int], stored_size: tuple
     stored = _stored(_bitmap(_halves(size), "BMP"))
 
     assert stored.size == stored_size
-    assert stored.getpixel((stored.width // 4, 96)) == RED
-    assert stored.getpixel((stored.width * 3 // 4, 96)) == BLUE
+    assert stored.getpixel((stored.width // 4, 96)) == (224, 32, 32)
+    assert stored.getpixel((stored.width * 3 // 4, 96)) == (32, 64, 224)
 
 
 def test_stored_copy_is_made_from_the_whole_picture() -> None:
@@ -193,7 +193,7 @@ def test_stored_copy_is_made_from_the_whole_picture() -> None:
     [
         _bitmap(_halves((192, 192))),
         _bitmap(_halves((4000, 192)), "BMP"),
-        _bitmap(Image.new("1", (200, 200))),
+        _bitmap(Image.effect_noise((200, 200), 60).convert("1")),
         _bitmap(Image.new("1", (17_000, 193))),
     ],
     ids=["small", "wide and low", "copy is larger", "too wide for a WebP"],
