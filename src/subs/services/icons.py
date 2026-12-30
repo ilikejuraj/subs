@@ -83,9 +83,9 @@ def find_icon(service: str, icon_field: str | None) -> Icon | None:
         return None
 
 
-def is_image_link(icon_field: str) -> bool:
-    """The icon field holds an image link or a website."""
-    return re.match(r"https?://", icon_field, re.IGNORECASE) is not None
+def is_website(icon_field: str) -> bool:
+    """The icon field holds a website such as voyo.sk, or else an image link."""
+    return re.fullmatch(r"([a-z0-9-]+\.)+[a-z]{2,}", icon_field, re.IGNORECASE) is not None
 
 
 def _icons(service: str, icon_field: str | None, deadline: float) -> Iterator[Icon]:
@@ -98,7 +98,7 @@ def _icons(service: str, icon_field: str | None, deadline: float) -> Iterator[Ic
 
 def _addresses(service: str, icon_field: str | None) -> Iterator[str]:
     if icon_field:
-        yield icon_field if is_image_link(icon_field) else f"{WEBSITE_ICONS}?sz=128&domain={icon_field}"
+        yield f"{WEBSITE_ICONS}?sz=128&domain={icon_field}" if is_website(icon_field) else icon_field
         return
     slugs = _slugs(service)
     for slug in slugs:

@@ -13,7 +13,6 @@ from wtforms import (
     SelectChoice,
     SelectField,
     StringField,
-    URLField,
 )
 from wtforms.validators import (
     URL,
@@ -30,6 +29,7 @@ from wtforms.widgets import TextInput
 from subs.models.enums.billing_period import BillingPeriod
 from subs.models.enums.category import Category
 from subs.models.enums.payment_method import PaymentMethod
+from subs.services.icons import is_website
 from subs.services.subscription import SubscriptionInput, local_today
 
 _CENT = Decimal("0.01")
@@ -39,7 +39,11 @@ _SMALLINT_MAX = 32767
 _COST_MESSAGE = "Enter an amount, like 9.99."
 _INTERVAL_MESSAGE = "Enter 1 or more, up to 32,767."
 _OFFSET_MESSAGE = "Enter whole days, from -32,768 to 32,767."
-_IMAGE_URL_MESSAGE = "Enter an image link that starts with http:// or https://."
+_ICON_MESSAGE = "Enter an image link or a website."
+_IMAGE_LINK_VALIDATORS = (
+    URL(require_tld=False, message=_ICON_MESSAGE),
+    Regexp(r"^https?://\S+$", flags=re.IGNORECASE, message=_ICON_MESSAGE),
+)
 
 
 def _strip(value: str | None) -> str:
@@ -64,6 +68,12 @@ def _coerce_active(value: str | bool) -> bool:
 
 def _default_start_date() -> date:
     return local_today(current_app.config["TIMEZONE"])
+
+
+def _validate_icon(form: FlaskForm, field: StringField) -> None:
+    if not is_website(cast(str, field.data)):
+        for validate in _IMAGE_LINK_VALIDATORS:
+            validate(form, field)
 
 
 def _validate_cost(_form: FlaskForm, field: DecimalField) -> None:
@@ -92,14 +102,10 @@ class SubscriptionForm(FlaskForm):
             Length(max=32, message="Enter at most 32 characters."),
         ],
     )
-    image_url = URLField(
+    image_url = StringField(
         "Icon",
         filters=[_strip_optional],
-        validators=[
-            Optional(),
-            URL(require_tld=False, message=_IMAGE_URL_MESSAGE),
-            Regexp(r"^https?://\S+$", flags=re.IGNORECASE, message=_IMAGE_URL_MESSAGE),
-        ],
+        validators=[Optional(), _validate_icon],
     )
     category = RadioField(
         "Category",

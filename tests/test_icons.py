@@ -9,6 +9,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
+from conftest import Repository
+from flask.testing import FlaskClient
 from PIL import Image, ImageDraw
 
 from subs.services import icons
@@ -391,3 +393,26 @@ def test_abandoned_lookup_asks_no_further_source(sources: Sources, monkeypatch: 
     time.sleep(0.3)
 
     assert sources.requests == ["/dashboard/svg/netflix.svg"]
+
+
+@pytest.mark.parametrize("answer", [_answer(b"broken"), lambda handler: time.sleep(1)], ids=["broken", "silent"])
+def test_save_succeeds_when_every_source_fails(
+    sources: Sources,
+    monkeypatch: pytest.MonkeyPatch,
+    authenticated_client: FlaskClient,
+    repository: Repository,
+    answer: Answer,
+) -> None:
+    monkeypatch.setattr(icons, "TIME_LIMIT_SECONDS", 0.3)
+    repository.find_icon.side_effect = find_icon
+    sources.answers["/dashboard/svg/netflix.svg"] = answer
+    form = {"service": "Netflix", "cost": "1", "start_date": "2026-01-31", "category": "Entertainment"}
+    form |= {"billing_interval": "1", "billing_period": "month", "billing_date_offset": "0"}
+
+    response = authenticated_client.post("/subscriptions/add", data=form | {"payment_method": "mBank VISA"})
+
+    assert response.status_code == 302
+    assert sources.requests
+    (saved,) = repository.rows
+    assert (saved.service, saved.icon, saved.icon_color) == ("Netflix", None, None)
+    repository.commit.assert_called_once_with()

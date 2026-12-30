@@ -16,7 +16,10 @@ from werkzeug.test import TestResponse
 from subs.models.enums.billing_period import BillingPeriod
 from subs.models.enums.category import Category
 from subs.models.enums.payment_method import PaymentMethod
+from subs.services.icons import Icon
 from subs.services.subscription import local_today
+
+NEW_ICON = Icon(data_uri="data:image/png;base64,bmV3", color="#00ff00")
 
 
 def _form_data(**overrides: str) -> dict[str, str]:
@@ -348,7 +351,7 @@ def test_invalid_cancelled_edit_preserves_errors_and_locked_saved_details(
         data={"service": "Unsaved", "active": "false", "image_url": "ftp://invalid.example.com"},
     )
 
-    assert _error(response, "image_url") == "Enter an image link that starts with http:// or https://."
+    assert _error(response, "image_url") == "Enter an image link or a website."
     _assert_details_locked(response, locked=True)
     editor = read_editor(response)
     assert editor.submitted_values() == {
@@ -487,3 +490,85 @@ def test_delete_asks_inside_the_editor(authenticated_client: FlaskClient, reposi
     assert question in visible("/subscriptions/1?delete=1")
     link = read_editor(authenticated_client.get("/subscriptions/1")).find("a", class_="delete")
     assert link.attributes["href"] == "/subscriptions/1?delete=1"
+
+
+def test_create_stores_a_copy_of_the_icon(authenticated_client: FlaskClient, repository: Repository) -> None:
+    repository.find_icon.return_value = NEW_ICON
+
+    authenticated_client.post("/subscriptions/add", data=_form_data(image_url=" voyo.sk "))
+
+    repository.find_icon.assert_called_once_with("Netflix", "voyo.sk")
+    (saved,) = repository.rows
+    assert (saved.image_url, saved.icon, saved.icon_color) == ("voyo.sk", NEW_ICON.data_uri, NEW_ICON.color)
+
+
+@pytest.mark.parametrize("found", [NEW_ICON, None], ids=["found", "not found"])
+@pytest.mark.parametrize("active", ["true", "false"])
+@pytest.mark.parametrize(
+    "change", [{"service": "Nebula"}, {"image_url": "nebula.tv"}, {"image_url": ""}], ids=["name", "field", "no field"]
+)
+def test_new_name_or_icon_field_replaces_the_icon(
+    authenticated_client: FlaskClient,
+    repository: Repository,
+    change: dict[str, str],
+    active: str,
+    found: Icon | None,
+) -> None:
+    saved = make_subscription(
+        active=active == "true",
+        end_date=None if active == "true" else date(2026, 3, 2),
+        icon="data:image/png;base64,b2xk",
+        icon_color="#ff0000",
+    )
+    repository.rows.append(saved)
+    repository.find_icon.return_value = found
+
+    response = authenticated_client.post("/subscriptions/1", data=_form_data(active=active) | change)
+
+    assert response.status_code == 302
+    repository.find_icon.assert_called_once_with(saved.service, saved.image_url)
+    assert (saved.icon, saved.icon_color) == ((found.data_uri, found.color) if found else (None, None))
+    repository.commit.assert_called_once_with()
+
+
+@pytest.mark.parametrize("active", ["true", "false"])
+def test_other_changes_keep_the_icon_without_a_lookup(
+    authenticated_client: FlaskClient, repository: Repository, active: str
+) -> None:
+    saved = make_subscription(icon="data:image/png;base64,b2xk", icon_color="#ff0000")
+    repository.rows.append(saved)
+    repository.find_icon.return_value = NEW_ICON
+
+    authenticated_client.post("/subscriptions/1", data=_form_data(active=active, cost="15", service=" Netflix "))
+
+    repository.commit.assert_called_once_with()
+    repository.find_icon.assert_not_called()
+    assert (saved.cost, saved.icon, saved.icon_color) == (Decimal(15), "data:image/png;base64,b2xk", "#ff0000")
+
+
+def test_rejected_form_starts_no_lookup(authenticated_client: FlaskClient, repository: Repository) -> None:
+    repository.rows.append(make_subscription(service="Nebula"))
+
+    assert authenticated_client.post("/subscriptions/add", data=_form_data(service="nebula")).status_code == 422
+    assert authenticated_client.post("/subscriptions/add", data=_form_data(cost="")).status_code == 422
+    repository.find_icon.assert_not_called()
+
+
+@pytest.mark.parametrize("value", ["voyo.sk", "www.Voyo.sk", "HTTPS://example.com/a.png", "http://localhost:8000/a"])
+def test_icon_field_takes_a_website_or_an_image_link(
+    authenticated_client: FlaskClient, repository: Repository, value: str
+) -> None:
+    assert authenticated_client.post("/subscriptions/add", data=_form_data(image_url=value)).status_code == 302
+    assert repository.rows[0].image_url == value
+
+
+@pytest.mark.parametrize(
+    "value", ["voyo", "voyo.sk/tv", "voyo sk", "https://", "https://a b", "//voyo.sk", "voyo.sk\n#"]
+)
+def test_icon_field_refuses_anything_else(
+    authenticated_client: FlaskClient, repository: Repository, value: str
+) -> None:
+    response = authenticated_client.post("/subscriptions/add", data=_form_data(image_url=value))
+
+    assert _error(response, "image_url") == "Enter an image link or a website."
+    assert repository.rows == []

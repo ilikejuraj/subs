@@ -15,6 +15,7 @@ from subs.extensions import db
 from subs.models.subscription import Subscription
 from subs.repositories import subscription as subscription_repository
 from subs.services import calendar as calendar_service
+from subs.services import icons
 from subs.services import subscription as subscription_service
 
 TEST_PASSPHRASE = "correct horse battery staple"
@@ -73,11 +74,12 @@ class Repository:
     rows: list[Subscription] = field(default_factory=list)
     commit: Mock = field(default_factory=Mock)
     rollback: Mock = field(default_factory=Mock)
+    find_icon: Mock = field(default_factory=lambda: Mock(return_value=None))
 
 
 @pytest.fixture
 def repository(app: Flask, monkeypatch: pytest.MonkeyPatch) -> Repository:
-    """Replace database I/O while exercising the real routes, forms and services."""
+    """Replace database I/O and icon lookups while exercising the real routes, forms and services."""
     repository = Repository()
 
     def add(subscription: Subscription) -> None:
@@ -106,6 +108,7 @@ def repository(app: Flask, monkeypatch: pytest.MonkeyPatch) -> Repository:
     monkeypatch.setattr(subscription_repository, "delete_subscription", repository.rows.remove)
     monkeypatch.setattr(db.session, "commit", repository.commit)
     monkeypatch.setattr(db.session, "rollback", repository.rollback)
+    monkeypatch.setattr(icons, "find_icon", repository.find_icon)
     return repository
 
 
