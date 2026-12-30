@@ -12,7 +12,6 @@ from wtforms import (
     SelectChoice,
     SelectField,
     StringField,
-    SubmitField,
     URLField,
 )
 from wtforms.validators import (
@@ -188,7 +187,6 @@ class SubscriptionForm(FlaskForm):
             ),
         ],
     )
-    submit = SubmitField("Save subscription")
 
     def service_values(self) -> SubscriptionInput:
         """Return service inputs after successful form validation."""
@@ -214,4 +212,3 @@ class UpdateSubscriptionForm(SubscriptionForm):
         default=True,
         validators=[InputRequired(message="Status is required.")],
     )
-    submit = SubmitField("Save changes")
