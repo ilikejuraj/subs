@@ -9,7 +9,7 @@ Subs provides a simple dashboard for tracking active and cancelled subscriptions
 ### Requirements
 
 - Python 3.15+ and uv
-- Node.js and npm
+- Node.js 26 and Bun
 - PostgreSQL
 
 ### Setup
@@ -17,11 +17,11 @@ Subs provides a simple dashboard for tracking active and cancelled subscriptions
 Clone the repository and install the dependencies:
 
 ```bash
-git clone https://github.com/Juraj326/subs.git
+git clone https://github.com/ilikejuraj/subs.git
 cd subs
 
 uv sync
-npm install
+bun install
 ```
 
 Create your local environment file:
@@ -41,7 +41,7 @@ uv run flask --app app db upgrade
 Start the frontend development server:
 
 ```bash
-npm run dev
+bun run dev
 ```
 
 Then start Flask in another terminal:

@@ -1,0 +1,2 @@
+# Bun would give the values of .env to the install scripts of packages.
+env = false

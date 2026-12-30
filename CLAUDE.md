@@ -7,9 +7,9 @@ Subs is a personal, single-user subscription tracker: a server-rendered Flask ap
 ## Commands
 
 ```bash
-uv sync && npm install                          # install dependencies
+uv sync && bun install                          # install dependencies
 uv run flask --app app db upgrade               # apply migrations
-npm run dev                                     # Vite dev server on :5173 (run alongside Flask)
+bun run dev                                     # Vite dev server on :5173 (run alongside Flask)
 uv run flask run --debug                        # Flask dev server
 
 uv run pytest                                   # all tests
@@ -21,8 +21,8 @@ uv run ty check                                 # type check
 
 uv run flask --app app db migrate -m "message"  # autogenerate a migration
 uv run flask --app app refresh-icons            # look up the icon of every subscription again
-npm run build                                   # production assets into public/assets
-npm run typecheck                               # type check the TypeScript
+bun run build                                   # production assets into public/assets
+bun run typecheck                               # type check the TypeScript
 ```
 
 Local setup needs a `.env` copied from `.env.example`. `create_app` validates every setting at startup and raises if one is missing or malformed (the secret key and calendar token must be at least 32 characters; only PostgreSQL URLs are accepted).
@@ -89,5 +89,7 @@ Enums are native PostgreSQL types storing the enum *values*. Changing a member n
 Pushing to `main` deploys to production through `.github/workflows/deploy.yml` (Vercel's own Git deployments are disabled). It runs `ci.yml` first, the same checks pull requests get: lint, format, types in Python and TypeScript, tests, migrations against an empty database, model drift (`flask db check`) and the frontend build. After the build it applies pending migrations to production (`PRODUCTION_DATABASE_URL` secret), then deploys. The old code keeps running against the new schema until the deploy finishes, and stays if it fails, so migrations must be backward compatible: remove or rename a column only after a release that no longer uses it.
 
 `main` only accepts squash-merged pull requests with a passing `check` job.
+
+GitHub sends security alerts for `uv.lock`, but it does not read `bun.lock`. `.github/workflows/audit.yml` runs `bun audit` every week and when `bun.lock` changes. It does not block a merge or a deploy.
 
 Login rate limiting is not in the app; it is a Vercel Firewall rule on `POST /login`, configured in the dashboard.
