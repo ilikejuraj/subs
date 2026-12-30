@@ -140,4 +140,4 @@ The editor asks `GET /subscriptions/preview`, which [frontend.md](frontend.md#th
 
 ## Existing subscriptions
 
-`flask --app app refresh-icons` runs the lookup for every row. A migration must not make network requests.
+`flask --app app refresh-icons` runs the lookup for every row. The **Refresh icons** workflow runs it on production, and only by hand. A migration must not make network requests.

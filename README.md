@@ -57,3 +57,5 @@ Subs finds the icon of a service when you save it, and stores a copy. To look up
 ```bash
 uv run flask --app app refresh-icons
 ```
+
+For the deployed app, start the **Refresh icons** workflow on the **Actions** tab of the GitHub repository.
