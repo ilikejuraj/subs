@@ -13,13 +13,14 @@ from werkzeug.security import check_password_hash
 
 from subs.dashboard_page import render_dashboard
 from subs.forms.auth import LoginForm
+from subs.login import forget_login, is_owner, remember_login
 
 bp = Blueprint("auth", __name__)
 
 
 @bp.route("/login", methods=["GET", "POST"])
 def login() -> Response | str:
-    if session.get("authenticated"):
+    if is_owner():
         return redirect(url_for("subscriptions.index"))
 
     form = LoginForm()
@@ -27,8 +28,9 @@ def login() -> Response | str:
     if form.validate_on_submit():
         if check_password_hash(current_app.config["PASSPHRASE_HASH"], form.passphrase.data):
             session.clear()
-            session["authenticated"] = True
-            return redirect(url_for("subscriptions.index"))
+            response = redirect(url_for("subscriptions.index"))
+            remember_login(response)
+            return response
 
         cast(list[str], form.passphrase.errors).append("Wrong passphrase. Try again.")
 
@@ -39,4 +41,6 @@ def login() -> Response | str:
 def logout() -> Response:
     session.clear()
     flash("Logged out")
-    return redirect(url_for("subscriptions.index"))
+    response = redirect(url_for("subscriptions.index"))
+    forget_login(response)
+    return response

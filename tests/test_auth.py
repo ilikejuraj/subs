@@ -1,9 +1,14 @@
+from collections.abc import Callable
+
 import pytest
 from conftest import TEST_PASSPHRASE, Repository
 from factories import make_subscription
 from flask import Flask
 from flask.testing import FlaskClient
 from html_page import read_page
+from itsdangerous import TimestampSigner
+
+from subs import create_app
 
 
 @pytest.mark.parametrize("path", ["/subscriptions/add", "/subscriptions/1", "/subscriptions/preview?service=Netflix"])
@@ -26,8 +31,7 @@ def test_login_authenticates_and_logout_clears_session(app: Flask, repository: R
     assert logout.request.path == "/"
     assert read_page(logout).find(id="notifications").text == "Logged out"
     assert client.get("/subscriptions/add").status_code == 302
-    with client.session_transaction() as session:
-        assert not session.get("authenticated")
+    assert client.get_cookie("login") is None
 
 
 def test_rejected_login_keeps_editor_private(app: Flask, repository: Repository) -> None:
@@ -40,8 +44,7 @@ def test_rejected_login_keeps_editor_private(app: Flask, repository: Repository)
     assert page.find("p", id="passphrase-error").text == "Wrong passphrase. Try again."
     assert page.find("input", id="passphrase").value == ""
     assert client.get("/subscriptions/add").status_code == 302
-    with client.session_transaction() as session:
-        assert not session.get("authenticated")
+    assert client.get_cookie("login") is None
 
 
 @pytest.mark.parametrize("path", ["/login", "/logout", "/subscriptions/add", "/subscriptions/1/remove"])
@@ -54,8 +57,7 @@ def test_csrf_rejection_renders_error_without_changes(
 
     assert response.status_code == 400
     assert "Your form has expired or could not be verified." in read_page(response).find("main").text
-    with authenticated_client.session_transaction() as session:
-        assert session.get("authenticated") is True
+    assert authenticated_client.get("/subscriptions/add").status_code == 200
     repository.commit.assert_not_called()
 
 
@@ -143,6 +145,124 @@ def test_browsers_never_store_an_error_page(
     monkeypatch.setattr("subs.repositories.subscription.get_all_subscriptions", lambda: 1 / 0)
     broken = app.test_client().get("/")
     assert (broken.status_code, broken.headers["Cache-Control"]) == (500, "no-store")
+
+
+def _save_slowly(client: FlaskClient, repository: Repository, meanwhile: Callable[[], object]) -> None:
+    """Save a subscription and do something else while the lookup of its icon runs. The answer to the save comes last."""
+
+    def look_up(*_args: object) -> None:
+        meanwhile()
+
+    repository.find_icon.side_effect = look_up
+    form = {
+        "service": "Netflix",
+        "start_date": "2026-01-31",
+        "category": "Entertainment",
+        "billing_period": "month",
+        "billing_interval": "1",
+        "billing_date_offset": "0",
+        "payment_method": "mBank MasterCard",
+        "cost": "12.90",
+    }
+    response = client.post("/subscriptions/add", data=form)
+
+    assert response.status_code == 302
+    assert "session=" in response.headers["Set-Cookie"]
+    repository.find_icon.assert_called_once()
+
+
+def test_answer_to_a_slow_save_does_not_undo_a_logout(
+    authenticated_client: FlaskClient, repository: Repository
+) -> None:
+    client = authenticated_client
+
+    _save_slowly(client, repository, lambda: client.post("/logout"))
+
+    assert "€" not in client.get("/").text
+    assert client.get("/subscriptions/1").headers["Location"] == "/login"
+
+
+def test_answer_to_a_slow_save_does_not_undo_a_later_login(
+    authenticated_client: FlaskClient, repository: Repository
+) -> None:
+    client = authenticated_client
+
+    def log_out_and_in() -> None:
+        client.post("/logout")
+        client.post("/login", data={"passphrase": TEST_PASSPHRASE})
+
+    _save_slowly(client, repository, log_out_and_in)
+
+    assert "12.90€" in client.get("/").text
+    client.post("/logout")
+    assert "€" not in client.get("/").text
+
+
+def test_only_a_login_and_a_logout_write_the_login_cookie(app: Flask, repository: Repository) -> None:
+    client = app.test_client()
+
+    login = client.post("/login", data={"passphrase": TEST_PASSPHRASE})
+    assert [cookie for cookie in login.headers.getlist("Set-Cookie") if cookie.startswith("login=")]
+
+    for rule in app.url_map.iter_rules():
+        if rule.endpoint == "auth.logout":
+            continue
+        for method in rule.methods or ():
+            repository.rows[:] = [make_subscription()]
+            address = rule.rule.replace("<int:subscription_id>", "1").replace(
+                "<token>", app.config["CALENDAR_FEED_TOKEN"]
+            )
+            response = client.open(address, method=method)
+            assert "login=" not in "".join(response.headers.getlist("Set-Cookie")), (method, address)
+
+    logout = client.post("/logout")
+    assert [cookie for cookie in logout.headers.getlist("Set-Cookie") if cookie.startswith("login=;")]
+
+
+def test_login_needs_an_unchanged_login_cookie(app: Flask, authenticated_client: FlaskClient) -> None:
+    client = authenticated_client
+    app.config["WTF_CSRF_ENABLED"] = True
+    guest = app.test_client()
+    csrf_token = read_page(guest.get("/login")).find("input", id="csrf_token").value
+    login, session_of_a_guest = client.get_cookie("login"), guest.get_cookie("session")
+    assert login and session_of_a_guest
+    assert client.get("/subscriptions/add").status_code == 200
+
+    for value in ("", "owner", login.value[:-1], f"x{login.value}", session_of_a_guest.value, csrf_token):
+        client.set_cookie("login", value)
+        assert client.get("/subscriptions/add").status_code == 302, value
+
+    client.delete_cookie("login")
+    assert client.get("/subscriptions/add").status_code == 302
+
+
+def test_login_ends_after_31_days(app: Flask, repository: Repository, monkeypatch: pytest.MonkeyPatch) -> None:
+    client = app.test_client()
+    client.post("/login", data={"passphrase": TEST_PASSPHRASE})
+    now, day = TimestampSigner("key").get_timestamp(), 24 * 60 * 60
+
+    monkeypatch.setattr(TimestampSigner, "get_timestamp", lambda _self: now + 30 * day)
+    assert client.get("/subscriptions/add").status_code == 200
+    monkeypatch.setattr(TimestampSigner, "get_timestamp", lambda _self: now + 32 * day)
+    assert client.get("/subscriptions/add").status_code == 302
+
+
+@pytest.mark.parametrize(("environment", "secure"), [("test", False), ("production", True)])
+def test_login_cookie_has_the_flags_of_the_session_cookie(
+    app_config: dict[str, object], repository: Repository, environment: str, secure: bool
+) -> None:
+    client = create_app(app_config | {"APP_ENV": environment}).test_client()
+    expected = {"HttpOnly", "Path=/", "SameSite=Lax"} | ({"Secure"} if secure else set())
+
+    for path in ("/login", "/logout"):
+        cookies = client.post(path, data={"passphrase": TEST_PASSPHRASE}).headers.getlist("Set-Cookie")
+        flags = {
+            cookie.split("=")[0]: {
+                flag for flag in cookie.split("; ")[1:] if not flag.startswith(("Expires", "Max-Age"))
+            }
+            for cookie in cookies
+        }
+        assert flags == {"session": expected, "login": expected}
 
 
 @pytest.mark.parametrize("path", ["/", "/login", "/subscriptions/1", "/nothing", "/calendar/not-the-token.ics"])

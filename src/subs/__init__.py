@@ -5,7 +5,7 @@ from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from dotenv import load_dotenv
-from flask import Flask, redirect, render_template, request, session, url_for
+from flask import Flask, redirect, render_template, request, url_for
 from flask_wtf.csrf import CSRFError
 from werkzeug import Response
 
@@ -13,6 +13,7 @@ from subs.assets import get_frontend_assets
 from subs.blueprints.auth import bp as auth_bp
 from subs.blueprints.calendar import bp as ical_bp
 from subs.blueprints.subscriptions import bp as subs_bp
+from subs.login import is_owner
 from subs.services.icons import refresh_icons
 
 from .extensions import csrf, db, migrate
@@ -48,7 +49,7 @@ def create_app(test_config: Mapping[str, Any] | None = None) -> Flask:
         public_endpoints = {"auth.login", "auth.logout", "calendar.ical", "subscriptions.index"}
         if not request.endpoint:
             return
-        if request.endpoint in public_endpoints or session.get("authenticated"):
+        if request.endpoint in public_endpoints or is_owner():
             return
 
         return redirect(url_for("auth.login"))
@@ -57,6 +58,7 @@ def create_app(test_config: Mapping[str, Any] | None = None) -> Flask:
     def set_headers(response: Response) -> Response:
         response.headers["X-Robots-Tag"] = "noindex"
         response.headers["Cache-Control"] = "no-store"
+        response.vary.add("Cookie")
         return response
 
     return app

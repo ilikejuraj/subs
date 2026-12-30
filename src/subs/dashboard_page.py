@@ -9,12 +9,13 @@ from fractions import Fraction
 from itertools import groupby
 from typing import Any
 
-from flask import current_app, flash, render_template, session, url_for
+from flask import current_app, flash, render_template, url_for
 
 from subs.formatting import format_day, format_eur, initials
 from subs.forms.auth import LoginForm
 from subs.forms.editor import EditorPreview, locked_values, preview_editor
 from subs.forms.subscription import SubscriptionForm, UpdateSubscriptionForm
+from subs.login import is_owner
 from subs.models.enums.billing_period import BillingPeriod
 from subs.models.enums.category import Category
 from subs.models.subscription import Subscription
@@ -149,7 +150,7 @@ def render_dashboard(
     return render_template(
         "subscriptions/dashboard.html",
         page=_page(data, sort, groups, today),
-        owner=_owner_view(data, groups) if session.get("authenticated") else None,
+        owner=_owner_view(data, groups) if is_owner() else None,
         editor=editor,
         login_form=login_form or LoginForm(),
         login_open=login_form is not None,
