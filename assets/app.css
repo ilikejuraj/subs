@@ -70,8 +70,11 @@ body {
   margin: 0;
   background: var(--paper);
   color: var(--ink);
-  font: 400 17px/1.3 -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
+  /* Not the font shorthand: the minifier moves it below font-variant-numeric, which it then resets. */
+  font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
+  font-size: 17px;
   font-variant-numeric: tabular-nums;
+  line-height: 1.3;
 }
 h1, h2, p, ol, ul, fieldset, legend { margin: 0; padding: 0; }
 ol, ul { list-style: none; }
