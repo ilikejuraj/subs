@@ -31,8 +31,8 @@ Every PR must pass the `check` job. The boxes below come on top of it. Tick a bo
 | 1 | Merged | [#9](https://github.com/ilikejuraj/subs/pull/9) |
 | 2 | Merged | [#10](https://github.com/ilikejuraj/subs/pull/10) |
 | 3 | Merged | [#11](https://github.com/ilikejuraj/subs/pull/11) |
-| 4 | In review | [#12](https://github.com/ilikejuraj/subs/pull/12) |
-| 4b | Not started | |
+| 4 | Merged | [#12](https://github.com/ilikejuraj/subs/pull/12) |
+| 4b | In review | [#13](https://github.com/ilikejuraj/subs/pull/13) |
 | 5 | Not started | |
 | 6 | Not started | |
 | 7 | Not started | |
@@ -114,9 +114,9 @@ Files: `src/subs/templates/`, `src/subs/dashboard_page.py`, `blueprints/subscrip
 
 Files: `.claude/skills/verify-subs/` only.
 
-- [ ] Run the full pass of `/pstack:maintain-verification-skill` after PR 4 is deployed, as [handoff.md](handoff.md#keep-the-verification-skill-true) describes.
-- [ ] Every feature of the new page has a recipe, including sorting, the notification, the preview in the editor, and the next 12 months.
-- [ ] **Live.** Every recipe was driven once in the running app, with its evidence saved.
+- [x] Run the full pass of `/pstack:maintain-verification-skill` after PR 4 is deployed, as [handoff.md](handoff.md#keep-the-verification-skill-true) describes.
+- [x] Every feature of the new page has a recipe, including sorting, the notification, the preview in the editor, and the next 12 months.
+- [x] **Live.** Every recipe was driven once in the running app, with its evidence saved.
 
 ## PR 5: icons
 
