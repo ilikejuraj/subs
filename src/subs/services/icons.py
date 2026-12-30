@@ -22,7 +22,7 @@ from xml.etree import ElementTree
 
 import click
 from flask.cli import with_appcontext
-from PIL import Image
+from PIL import ExifTags, Image
 from werkzeug.urls import iri_to_uri
 
 from subs.extensions import db
@@ -44,6 +44,16 @@ _SVG_ROOT = "{http://www.w3.org/2000/svg}svg"
 _SVG_REFERENCES = ("href", "{http://www.w3.org/1999/xlink}href")
 _BITMAP_FORMATS = ("PNG", "WEBP", "ICO", "JPEG", "GIF", "BMP", "AVIF")
 _DRAWN_SIZE = 256
+_STORED_SIZE = 192  # the largest tile, 64 px, on a screen with 3 pixels per point
+_UPRIGHT = {  # what the orientation in the EXIF data asks for
+    2: Image.Transpose.FLIP_LEFT_RIGHT,
+    3: Image.Transpose.ROTATE_180,
+    4: Image.Transpose.FLIP_TOP_BOTTOM,
+    5: Image.Transpose.TRANSPOSE,
+    6: Image.Transpose.ROTATE_270,
+    7: Image.Transpose.TRANSVERSE,
+    8: Image.Transpose.ROTATE_90,
+}
 # Pillow refuses to open a picture with more than twice as many pixels, also inside an ICO file.
 Image.MAX_IMAGE_PIXELS = 8_000_000
 _BROKEN_PICTURE_ERRORS = (
@@ -221,7 +231,44 @@ def read_icon(media_type: str, data: bytes, seconds: float = TIME_LIMIT_SECONDS)
         color = _logo_color(picture)
     except _BROKEN_PICTURE_ERRORS:
         return None
+    if media_type != _SVG:
+        media_type, data = _small_copy(media_type, data)
     return Icon(data_uri=f"data:{media_type};base64,{base64.b64encode(data).decode()}", color=color)
+
+
+def _small_copy(media_type: str, data: bytes) -> tuple[str, bytes]:
+    """The picture in the size that the page needs, or unchanged when a copy is not smaller or would look different."""
+    file = io.BytesIO()
+    try:
+        picture = _open_bitmap(data)
+        picture.load()
+        scale = _STORED_SIZE / min(picture.size)
+        if scale >= 1 or _loses_colors(picture, data):
+            return media_type, data
+        # Without EXIF data, Pillow takes the orientation from the XMP data, which browsers ignore in a JPEG.
+        orientation = picture.getexif().get(ExifTags.Base.Orientation) if "exif" in picture.info else None
+        if orientation in _UPRIGHT:
+            picture = picture.transpose(_UPRIGHT[orientation])
+        picture = picture.convert("RGBA" if picture.has_transparency_data else "RGB")
+        size = (round(picture.width * scale), round(picture.height * scale))
+        profile = picture.info.get("icc_profile")
+        picture.resize(size, Image.Resampling.LANCZOS).save(file, "WEBP", quality=85, icc_profile=profile)
+    except _BROKEN_PICTURE_ERRORS as error:
+        _logger.warning("An icon keeps its size, because the smaller copy failed: %s", type(error).__name__)
+        return media_type, data
+    copy = file.getvalue()
+    return ("image/webp", copy) if len(copy) < len(data) else (media_type, data)
+
+
+def _loses_colors(picture: Image.Image, data: bytes) -> bool:
+    """Browsers show these pictures in colors that Pillow does not know or that a WebP cannot hold."""
+    profile = picture.info.get("icc_profile") or b""
+    return (
+        picture.mode in ("CMYK", "I;16")
+        or profile[16:20] not in (b"", b"RGB ")
+        or round(picture.info.get("gamma", 0.45), 2) != 0.45
+        or re.search(rb"cICP|nclx\0[^\1\2]", data) is not None  # a wide color space in a PNG or an AVIF
+    )
 
 
 def _open_bitmap(data: bytes) -> Image.Image:

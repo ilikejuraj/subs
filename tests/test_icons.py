@@ -5,17 +5,19 @@ import socket
 import sys
 import threading
 import time
+import zlib
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 from conftest import Repository
 from factories import make_subscription
 from flask import Flask
 from flask.testing import FlaskClient
-from PIL import Image, ImageDraw
+from PIL import ExifTags, Image, ImageCms, ImageDraw
 
 from subs.services import icons
 from subs.services.icons import Icon, find_icon, logo_colors, read_icon
@@ -40,9 +42,9 @@ def _crashing_drawing() -> bytes:
     return _svg(f'<mask id="m0"><path d="M0 0h8v8H0z"/></mask>{masks}<path mask="url(#m1499)" d="M0 0h8v8H0z"/>')
 
 
-def _bitmap(picture: Image.Image, file_format: str = "PNG") -> bytes:
+def _bitmap(picture: Image.Image, file_format: str = "PNG", **options: object) -> bytes:
     file = io.BytesIO()
-    picture.save(file, file_format)
+    picture.save(file, file_format, **options)
     return file.getvalue()
 
 
@@ -129,6 +131,221 @@ def test_logo_color_of_a_bitmap(file_format: str) -> None:
     assert media_type.startswith("image/")
     assert media_type != "image/anything"
     assert base64.b64decode(data) == file.getvalue()
+
+
+def _halves(size: tuple[int, int], left: str = "#e02020", right: str = "#2040e0", mode: str = "RGB") -> Image.Image:
+    picture = Image.new("RGBA", size, left)
+    picture.paste(right, (size[0] // 2, 0, *size))
+    return picture.convert(mode)
+
+
+def _stored(data: bytes) -> Image.Image:
+    """The stored copy of a picture, which must be a smaller WebP."""
+    icon = read_icon("image/anything", data)
+    assert icon is not None
+    start, _, copy = icon.data_uri.partition(";base64,")
+    assert start == "data:image/webp"
+    assert len(base64.b64decode(copy)) < len(data)
+    return Image.open(io.BytesIO(base64.b64decode(copy)))
+
+
+def _is_unchanged(data: bytes) -> bool:
+    icon = read_icon("image/anything", data)
+    assert icon is not None
+    return base64.b64decode(icon.data_uri.partition(";base64,")[2]) == data
+
+
+RED = pytest.approx((224, 32, 32), abs=6)
+BLUE = pytest.approx((32, 64, 224), abs=6)
+
+
+@pytest.mark.parametrize(
+    ("size", "stored_size"),
+    [
+        ((1024, 1024), (192, 192)),
+        ((1920, 1080), (341, 192)),
+        ((600, 1200), (192, 384)),
+        ((5000, 200), (4800, 192)),
+        ((193, 193), (192, 192)),
+    ],
+)
+def test_large_picture_is_stored_small(size: tuple[int, int], stored_size: tuple[int, int]) -> None:
+    stored = _stored(_bitmap(_halves(size), "BMP"))
+
+    assert stored.size == stored_size
+    assert stored.getpixel((stored.width // 4, 96)) == RED
+    assert stored.getpixel((stored.width * 3 // 4, 96)) == BLUE
+
+
+def test_stored_copy_is_made_from_the_whole_picture() -> None:
+    """Stripes of one pixel become an even gray. Taking single pixels would keep some of them black or white."""
+    stripes = Image.new("RGB", (1024, 1024), "#ffffff")
+    for x in range(0, 1024, 2):
+        stripes.paste("#000000", (x, 0, x + 1, 1024))
+
+    darkest, lightest = _stored(_bitmap(stripes, "BMP")).convert("L").crop((8, 8, 184, 184)).getextrema()
+
+    assert (darkest, lightest) == pytest.approx((127, 127), abs=6)
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        _bitmap(_halves((192, 192))),
+        _bitmap(_halves((4000, 192)), "BMP"),
+        _bitmap(Image.new("1", (200, 200))),
+        _bitmap(Image.new("1", (17_000, 193))),
+    ],
+    ids=["small", "wide and low", "copy is larger", "too wide for a WebP"],
+)
+def test_picture_stays_when_a_copy_does_not_help(data: bytes) -> None:
+    assert _is_unchanged(data)
+
+
+def test_large_drawing_stays_a_drawing() -> None:
+    drawing = _svg('<path d="M0 0h8v8H0z"/>').replace(b"<svg", b'<svg width="2000" height="2000"')
+    icon = read_icon(SVG, drawing)
+
+    assert icon is not None
+    assert icon.data_uri == f"data:{SVG};base64,{base64.b64encode(drawing).decode()}"
+
+
+def test_logo_color_comes_from_the_original() -> None:
+    """The copy mixes the thin lines with the white around them."""
+    picture = Image.new("RGB", (1024, 1024), "#ffffff")
+    for x in range(2, 1024, 4):
+        picture.paste("#ff6200", (x, 0, x + 1, 1024))
+    data = _bitmap(picture, "BMP")
+
+    assert _color("image/bmp", data) == "#ff6200"
+    assert not _is_unchanged(data)
+
+
+@pytest.mark.parametrize("file_format", ["JPEG", "PNG"])
+@pytest.mark.parametrize(
+    ("orientation", "size", "first", "last"),
+    [
+        (1, (256, 192), (64, 96), (192, 96)),
+        (3, (256, 192), (192, 96), (64, 96)),
+        (6, (192, 256), (96, 64), (96, 192)),
+        (8, (192, 256), (96, 192), (96, 64)),
+    ],
+)
+def test_turned_picture_is_stored_upright(
+    file_format: str, orientation: int, size: tuple[int, int], first: tuple[int, int], last: tuple[int, int]
+) -> None:
+    exif = Image.Exif()
+    exif[ExifTags.Base.Orientation] = orientation
+
+    stored = _stored(_bitmap(_halves((800, 600)), file_format, exif=exif))
+
+    assert stored.size == size
+    assert not stored.getexif()
+    assert stored.getpixel(first) == RED
+    assert stored.getpixel(last) == BLUE
+
+
+def test_orientation_in_xmp_is_ignored_as_in_browsers() -> None:
+    stored = _stored(_bitmap(_halves((800, 600)), "JPEG", xmp=b'<x tiff:Orientation="6"/>'))
+
+    assert stored.size == (256, 192)
+
+
+def test_stored_copy_keeps_its_color_profile() -> None:
+    profile = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+
+    assert _stored(_bitmap(_halves((800, 800)), icc_profile=profile)).info["icc_profile"] == profile
+    assert "icc_profile" not in _stored(_bitmap(_halves((800, 800)))).info
+
+
+GRAY_PROFILE = bytes(16) + b"GRAY" + bytes(108)
+P3_CHUNK = b"\0\0\0\4cICP\x0c\x0d\0\1" + zlib.crc32(b"cICP\x0c\x0d\0\1").to_bytes(4)
+GAMMA_CHUNK = b"\0\0\0\4gAMA" + (100_000).to_bytes(4) + zlib.crc32(b"gAMA" + (100_000).to_bytes(4)).to_bytes(4)
+LARGE_PNG = _bitmap(_halves((800, 800)))
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        _bitmap(_halves((800, 800), mode="CMYK"), "JPEG"),
+        _bitmap(Image.new("I;16", (800, 800), 30_000)),
+        _bitmap(_halves((800, 800), mode="L"), icc_profile=GRAY_PROFILE),
+        LARGE_PNG[:33] + P3_CHUNK + LARGE_PNG[33:],
+        LARGE_PNG[:33] + GAMMA_CHUNK + LARGE_PNG[33:],
+        _bitmap(_halves((800, 800)), "AVIF").replace(b"nclx\0\1", b"nclx\0\x0c"),
+    ],
+    ids=["CMYK", "16-bit gray", "gray profile", "wide colors in a PNG", "gamma", "wide colors in an AVIF"],
+)
+def test_picture_stays_when_a_copy_would_change_its_colors(data: bytes) -> None:
+    assert _is_unchanged(data)
+
+
+def _glass(mode: str) -> bytes:
+    """White, then half-transparent white, then nothing, which is black inside."""
+    picture = Image.new("RGBA", (901, 901), "#ffffff")
+    picture.paste("#ffffff80", (300, 0, 600, 901))
+    picture.paste("#00000000", (600, 0, 901, 901))
+    return _bitmap(picture.quantize() if mode == "P" else picture.convert(mode))
+
+
+@pytest.mark.parametrize("mode", ["RGBA", "LA", "P"])
+def test_transparency_survives_without_a_dark_edge(mode: str) -> None:
+    stored = _stored(_glass(mode))
+
+    red, green, blue, alpha = stored.split()
+    assert [alpha.getpixel((x, 96)) for x in (30, 96, 160)] == pytest.approx([255, 128, 0], abs=1)
+    for channel in (red, green, blue):
+        for x in range(192):
+            opacity, value = alpha.getpixel((x, 96)), channel.getpixel((x, 96))
+            assert isinstance(opacity, int)
+            assert isinstance(value, int)
+            assert opacity < 16 or value >= 240, f"{value} at {x} with an opacity of {opacity}"
+
+
+def test_one_transparent_color_survives() -> None:
+    stored = _stored(_bitmap(_halves((800, 800)), transparency=(224, 32, 32)))
+
+    alpha = stored.getchannel("A")
+    assert (alpha.getpixel((40, 96)), alpha.getpixel((150, 96))) == (0, 255)
+
+
+@pytest.mark.parametrize("file_format", ["GIF", "WEBP"])
+def test_animation_is_stored_as_its_first_picture(file_format: str) -> None:
+    frames = [Image.new("RGB", (800, 800), "#2040e0")]
+    data = _bitmap(_halves((800, 800)), file_format, save_all=True, append_images=frames, duration=100)
+
+    stored = _stored(data)
+
+    assert not getattr(stored, "is_animated", False)
+    assert stored.getpixel((48, 96)) == RED
+
+
+def test_largest_picture_of_an_ico_file_is_stored() -> None:
+    noise = Image.merge("RGB", [Image.effect_noise((256, 256), 60)] * 3)
+    small = Image.new("RGB", (32, 32), "#ff0000")
+
+    stored = _stored(_bitmap(noise, "ICO", sizes=[(32, 32), (256, 256)], append_images=[small]))
+
+    assert stored.size == (192, 192)
+    assert stored.getpixel((96, 96)) != pytest.approx((255, 0, 0), abs=90)
+
+
+def test_failing_copy_keeps_the_original(monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
+    data = _bitmap(_halves((800, 800)))
+    monkeypatch.setitem(Image.SAVE, "WEBP", Mock(side_effect=OSError("private")))
+
+    assert _is_unchanged(data)
+    assert caplog.messages == ["An icon keeps its size, because the smaller copy failed: OSError"]
+
+
+def test_damaged_exif_data_does_not_stop_the_copy() -> None:
+    """Pillow reads this block, but raises a struct.error when it writes it again."""
+    exif = Image.Exif()
+    exif[ExifTags.Base.Orientation] = 6
+    exif[ExifTags.Base.StripOffsets] = 5
+    block = exif.tobytes().replace(b"\x01\x11\0\4", b"\x01\x11\0\2").replace(b"\x11\x01\4\0", b"\x11\x01\2\0")
+
+    assert _stored(_bitmap(_halves((800, 600)), "JPEG", exif=block)).size == (192, 256)
 
 
 @pytest.mark.parametrize(
