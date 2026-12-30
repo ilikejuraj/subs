@@ -2,10 +2,14 @@ import pytest
 from conftest import TEST_PASSPHRASE, Repository
 from flask import Flask
 from flask.testing import FlaskClient
+from html_page import read_page
 
 
-def test_private_routes_require_login(app: Flask) -> None:
-    response = app.test_client().get("/")
+@pytest.mark.parametrize(
+    "path", ["/", "/?sort=cost", "/subscriptions/add", "/subscriptions/1", "/subscriptions/preview?service=Netflix"]
+)
+def test_private_routes_require_login(app: Flask, path: str) -> None:
+    response = app.test_client().get(path)
 
     assert response.status_code == 302
     assert response.headers["Location"].endswith("/login")
@@ -19,7 +23,9 @@ def test_login_authenticates_and_logout_clears_session(app: Flask, repository: R
     assert response.headers["Location"] == "/"
     assert client.get("/").status_code == 200
 
-    assert client.post("/logout").status_code == 302
+    logout = client.post("/logout", follow_redirects=True)
+    assert logout.request.path == "/login"
+    assert read_page(logout).find(id="notifications").text == "Logged out"
     assert client.get("/").status_code == 302
     with client.session_transaction() as session:
         assert not session.get("authenticated")
@@ -31,7 +37,9 @@ def test_rejected_login_keeps_dashboard_private(app: Flask) -> None:
     response = client.post("/login", data={"passphrase": "wrong"})
 
     assert response.status_code == 200
-    assert b"Incorrect passphrase" in response.data
+    page = read_page(response)
+    assert page.find("p", id="passphrase-error").text == "Wrong passphrase. Try again."
+    assert page.find("input", id="passphrase").value == ""
     assert client.get("/").status_code == 302
     with client.session_transaction() as session:
         assert not session.get("authenticated")
@@ -46,7 +54,7 @@ def test_csrf_rejection_renders_error_without_changes(
     response = authenticated_client.post(path)
 
     assert response.status_code == 400
-    assert b'id="csrf-title"' in response.data
+    assert "Your form has expired or could not be verified." in read_page(response).find("main").text
     with authenticated_client.session_transaction() as session:
         assert session.get("authenticated") is True
     repository.commit.assert_not_called()

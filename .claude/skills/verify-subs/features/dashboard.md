@@ -1,15 +1,16 @@
-# Dashboard
+# Page
 
-The dashboard lists every subscription with its next event, and shows active count, normalized monthly and yearly spending, and spending by category.
+The one page shows the next charge in its header, every subscription with its next billing date, the monthly and yearly cost, the cost by category, and the next 12 months.
 
 ## Sub-features
 
-- `dash-totals` shows spending for active subscriptions only.
-- `dash-filter` filters by All, Active or Cancelled.
-- `dash-sort` sorts by service, next event, charge, monthly or yearly.
-- `dash-period` switches category values between monthly and yearly.
-- `dash-cards` shows cards and a sort menu on narrow screens.
-- `dash-empty` shows an empty state.
+- `page-next` shows the day of the next charge and what is charged on it.
+- `page-groups` lists the other subscriptions by date, with an access note and the cancelled ones in gray.
+- `page-sort` sorts by date, cost per month, or name.
+- `page-totals` shows spending for active subscriptions only.
+- `page-months` shows what is charged in each of the next 12 months.
+- `page-layouts` fits an iPhone, an iPad and a MacBook, in light and dark mode.
+- `page-empty` shows an empty state.
 
 ## How to get to it (user POV)
 
@@ -21,18 +22,18 @@ Preconditions:
 
 - Logged in, with unmodified seed data.
 
-- **Totals.** Run `$S check --text '44.57€'` and `$S check --text '534.80€'`. The page also reads `4 total, 3 active`.
-- **Default order.** Run `$S rows`. Rows are ordered by next event, soonest first.
-- **Filter.** Run `$S click --role button --name Cancelled`, then `$S rows`: only Print Magazine. Run `$S click --role button --name Active --within '[data-subscriptions-panel]'`, then `$S rows`: the other three. Return with `$S click --role button --name All`.
-- **Sort.** Run `$S click --css '[data-sort-key="yearly"]'`, then `$S rows`: Print Magazine, Cloud Storage, Netflix, Course Platform. Click again: the order reverses. Other keys are `service`, `next`, `charge` and `monthly`.
-- **Category period.** Run `$S click --role button --name Yearly --within '[data-subscription-insights]' --then-text '260.00€'`. Professional changes from 21.67€ to 260.00€.
-- **Cards.** Run `$S resize 600 900`, then `$S select --css '[data-mobile-sort]' --value service:desc` and `$S rows`: Print Magazine, Netflix, Course Platform, Cloud Storage. Return with `$S resize 1440 1100`.
-- **Empty state.** Needs `launch --empty`. Run `$S check --text "A clean slate"` and `$S check --text "No active spending"`.
-- **Proof.** Run `$S proof dash-totals`, and `$S proof dash-cards` while narrow.
+- **Next charge.** Run `$S rows`. The lines before the first heading are the subscriptions charged on the next charge day. The page heading names that day: `Today`, `Tomorrow`, or `In 5 days`, with the full date after it. With the seed it is the nearest of Netflix (the last day of the month), Course Platform (every 14 days from 5 January 2026) and Cloud Storage (15 March), and every one of them that falls on that day.
+- **Groups.** The headings in `$S rows` are, in this order and only when they have rows, `Later this week`, the rest of the month such as `Later in June`, `Later` and `Ended`. If this week reaches into the next month, the second heading is that month, such as `July`. Cloud Storage says `Access renews 18 Mar`, three days after its billing date. Print Magazine says `Entertainment, ends`, and its date is 20 days after launch.
+- **Sort by cost.** Run `$S click --role link --name Cost`, then `$S rows`. It ends `at: /?sort=cost`. Under `Cost per month`: Course Platform 21.67€, Netflix 12.90€, Cloud Storage 10.00€. Under `Cancelled`: Print Magazine.
+- **Sort by name.** Run `$S click --role link --name Name`, then `$S rows`. Under `Active`: Cloud Storage, Course Platform, Netflix. Under `Cancelled`: Print Magazine. Return with `$S goto /`.
+- **Totals.** Run `$S check --text '44.57€ a month'` and `$S check --text '534.80€ a year'`. `Each month by category` reads Essential 22% 10.00€, Entertainment 29% 12.90€, Professional 49% 21.67€.
+- **Next 12 months.** Run `$S proof page-months`. The list starts with the next calendar month. A month costs 32.90€, 10.00€ more when Course Platform falls on three days in it, and 120.00€ more in March. Compare one month with `$S feed`: Netflix and Course Platform have no access offset, so their events are their charges.
+- **Layouts.** Run `$S resize 402 874` and `$S proof page-iphone`, `$S resize 834 1194` and `$S proof page-ipad`, then `$S resize 1440 1100`. Below 760 px everything is one column. From 760 px the costs are beside the list, and from 1240 px each subscription is one line that also shows the payment method.
+- **Dark mode.** Run `$S theme dark`, then `$S proof page-dark`. The header is near-white on a black page. Return with `$S theme light`.
+- **Empty state.** Needs `launch --empty`. Run `$S check --role heading --name "Nothing due"` and `$S check --text "Add a subscription to see its next charge here."`. No category or month is listed.
 
 ## Gotchas
 
-- `Monthly` and `Yearly` are also metric labels and sort headings. Scope the period buttons to `[data-subscription-insights]`.
-- The chart is a canvas. Check its values through the category list, and the drawing through the screenshot.
-- Headless Chromium does not go below about 500 px wide, so true phone widths are not covered.
-- Some translucent surfaces, such as the first table column, look greyer in headless screenshots. Compare with a baseline screenshot before reporting a color regression.
+- The page shows billing dates. The calendar feed shows access dates, so Cloud Storage differs by three days between them.
+- The next charge is only in the header when sorted by date. The other orders list every subscription, so it appears twice in `rows`.
+- An unknown `?sort=` value shows the date order.

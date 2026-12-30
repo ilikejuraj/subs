@@ -1,3 +1,5 @@
+from typing import cast
+
 from flask import (
     Blueprint,
     current_app,
@@ -28,7 +30,7 @@ def login() -> Response | str:
             session["authenticated"] = True
             return redirect(url_for("subscriptions.index"))
 
-        flash("Incorrect passphrase", "error")
+        cast(list[str], form.passphrase.errors).append("Wrong passphrase. Try again.")
 
     return render_template("auth/login.html", form=form)
 
@@ -36,4 +38,5 @@ def login() -> Response | str:
 @bp.post("/logout")
 def logout() -> Response:
     session.clear()
+    flash("Logged out")
     return redirect(url_for("auth.login"))

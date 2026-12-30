@@ -13,7 +13,6 @@ from subs.assets import get_frontend_assets
 from subs.blueprints.auth import bp as auth_bp
 from subs.blueprints.calendar import bp as ical_bp
 from subs.blueprints.subscriptions import bp as subs_bp
-from subs.formatting import format_eur
 
 from .extensions import csrf, db, migrate
 from .models import Subscription as Subscription
@@ -37,8 +36,6 @@ def create_app(test_config: Mapping[str, Any] | None = None) -> Flask:
     @app.context_processor
     def frontend_context() -> dict[str, object]:
         return {"frontend_assets": get_frontend_assets(app)}
-
-    app.add_template_filter(format_eur, "eur")
 
     @app.errorhandler(CSRFError)
     def handle_csrf_error(_error: CSRFError) -> tuple[str, int]:

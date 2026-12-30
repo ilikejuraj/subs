@@ -1,17 +1,18 @@
 # Add a subscription
 
-A dialog on the dashboard creates a subscription, reports invalid fields in place, and refuses a duplicate service name.
+The editor creates a subscription, shows its letters and next charges while you type, reports invalid fields in place, and refuses a duplicate service name.
 
 ## Sub-features
 
-- `add-open` opens a blank dialog.
-- `add-validate` reports field errors and keeps the dialog open.
+- `add-open` opens an empty editor.
+- `add-validate` reports field errors and keeps the editor open.
 - `add-duplicate` refuses an existing service name.
-- `add-save` stores the subscription and shows it in the list.
+- `add-preview` shows the letters and the next charges while typing.
+- `add-save` stores the subscription, shows it in the list and confirms it with a notification.
 
 ## How to get to it (user POV)
 
-- Choose `Add subscription` below the list.
+- Choose `Add` at the top, or open `/subscriptions/add`.
 
 ## Driving it with control-subs
 
@@ -19,23 +20,31 @@ Preconditions:
 
 - Logged in. No service is named `Verify Radio`.
 
-- **Open.** Run `$S click --css '#add-subscription'`, then `$S check --role heading --name "Add subscription"`.
-- **Validate.** Submit it blank. Run `$S click --css '#save-subscription' --then-text "Service name is required."` and `$S check --text "Cost is required."`.
-- **Duplicate.** Run `$S fill --label Service --within '#subscription-editor' --value Netflix`, `$S fill --label Cost --within '#subscription-editor' --value 5`, then `$S click --css '#save-subscription' --then-text "already exists"`.
+- **Open.** Run `$S click --role link --name Add --then-text "New subscription"`. It ends `at: /subscriptions/add`.
+- **Validate.** Submit it blank. Run `$S click --css '#save-subscription' --then-text "Enter a name."` and `$S check --text "Enter an amount, like 9.99."`.
+- **Duplicate.** Run `$S fill --label Service --value Netflix`, `$S fill --label "Cost in €" --value 5`, then `$S click --css '#save-subscription' --then-text "Netflix is already on your list."`.
 - **Fill in.** Run:
-  - `$S fill --label Service --within '#subscription-editor' --value "Verify Radio"`
-  - `$S fill --label "Original charge date" --within '#subscription-editor' --value 31.01.2026`
-  - `$S select --label Category --within '#subscription-editor' --value Professional`
-  - `$S fill --label "Access offset in days" --within '#subscription-editor' --value 2`
-  - `$S fill --label Cost --within '#subscription-editor' --value 9.99`
-- **Save.** Run `$S click --css '#save-subscription' --then-text "Verify Radio was added."`. It ends `at: /`.
-- **Confirm.** Run `$S rows`: Verify Radio is Active at 9.99€ monthly and 119.88€ yearly, and its next event is two days after a month-end charge date. Run `$S sql "SELECT * FROM subscriptions WHERE service = 'Verify Radio'" --save add-save`.
+  - `$S fill --label Service --value "Verify Radio"`
+  - `$S fill --label "First charge" --value 2026-01-31`
+  - `$S click --text Professional --within '#subscription-editor'`
+  - `$S fill --label "Access offset" --value 2`
+  - `$S fill --label "Cost in €" --value 9,99`
+- **Preview.** Run `$S check --css '#subscription-editor .icon:text("VR")'` and `$S proof add-preview`. `Next charges` lists the next three month ends. Run `$S fill --label "Repeats every" --value ""`, then `$S check --css '[data-next-charges]:empty'`: the dates are gone. Run `$S fill --label "Repeats every" --value 1`: they return.
+- **Save.** Run `$S click --css '#save-subscription' --then-text "Verify Radio added"`. It ends `at: /`.
+- **Confirm.** Run `$S rows`: Verify Radio is listed on a month end at 9.99€, and its access renews two days later. Run `$S sql "SELECT * FROM subscriptions WHERE service = 'Verify Radio'" --save add-save`.
+- **Notification.** It is a live region that stays in the page. Run `$S check --css '#notifications[role=status] .toast' --absent` more than 3 seconds after saving.
 - **Proof.** Run `$S proof add-save`.
-- **Restore.** Delete it with the [delete recipe](./delete-subscription.md).
+- **Without JavaScript.** Verify Radio still exists, and saving it again would report a duplicate. Delete it first:
+  - `$S goto /`
+  - `$S click --role link --name "Verify Radio" --loose --then-text "Edit"`
+  - `$S click --role link --name "Delete subscription" --then-text "Delete Verify Radio? You can't undo this."`
+  - `$S click --role button --name Delete --then-text "Verify Radio deleted"`
+
+  Run `$S javascript off` and `$S goto /subscriptions/add`, then repeat Validate, Duplicate, Fill in, Save and Confirm. In Confirm, use `--save add-save-nojs`. The notification stays until the next page: more than 3 seconds after saving, run `$S check --css '#notifications[role=status] .toast'`. Then run `$S goto /` and the same check with `--absent`. Return with `$S javascript on` and `$S goto /`.
+- **Restore.** The [edit](./edit-subscription.md) and [delete](./delete-subscription.md) recipes use Verify Radio, and the delete recipe removes it. If you do not run them, delete it with the commands above.
 
 ## Gotchas
 
-- The header button and the dialog's submit button share the name `Add subscription`. Use `#add-subscription` and `#save-subscription`.
 - A rejected form prints a console error for `422`. That is expected.
-- After a rejected form the address is `/subscriptions/add`, which cannot be opened directly.
-- Dates are `DD.MM.YYYY`.
+- `fill` on a date takes `YYYY-MM-DD`, whatever format the browser shows.
+- The category and status buttons are radio buttons. Click their text, because the inputs themselves are hidden.

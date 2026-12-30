@@ -2,7 +2,7 @@ from dataclasses import dataclass
 
 from flask import Flask
 
-_ENTRYPOINT = "assets/js/main.js"
+_ENTRYPOINT = "assets/main.ts"
 _STYLESHEET = "assets/app.css"
 _VITE_DEVELOPMENT_ORIGIN = "http://localhost:5173"
 

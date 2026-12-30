@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Subs is a personal, single-user subscription tracker: a server-rendered Flask app (Python 3.15+, uv) on PostgreSQL, with a small Vite/Tailwind/daisyUI frontend, deployed to Vercel.
+Subs is a personal, single-user subscription tracker: a server-rendered Flask app (Python 3.15+, uv) on PostgreSQL, with a small TypeScript and plain CSS frontend built by Vite, deployed to Vercel.
 
 ## Commands
 
@@ -21,6 +21,7 @@ uv run ty check                                 # type check
 
 uv run flask --app app db migrate -m "message"  # autogenerate a migration
 npm run build                                   # production assets into public/assets
+npm run typecheck                               # type check the TypeScript
 ```
 
 Local setup needs a `.env` copied from `.env.example`. `create_app` validates every setting at startup and raises if one is missing or malformed (the secret key and calendar token must be at least 32 characters; only PostgreSQL URLs are accepted).
@@ -38,20 +39,22 @@ Requests flow through `blueprints` → `forms` → `services` → `repositories`
 All recurrence logic is in `services/subscription.py` and is shared by the dashboard and the iCalendar feed.
 
 - `start_date` is the original charge date and the permanent recurrence anchor. Renewals are always computed as anchor + n intervals, never from the previous renewal, so month-end dates clamp without drifting.
-- `billing_date_offset` (may be negative) shifts the *access* date relative to the *billing* date. The dashboard's next date and calendar events are access dates.
+- `billing_date_offset` (may be negative) shifts the *access* date relative to the *billing* date. The page shows billing dates and mentions the access date in a note. Calendar events are access dates.
 - Get "today" from `local_today(current_app.config["TIMEZONE"])`, not `date.today()`.
 
-Cancelling sets `end_date` to the next billing date after today plus the offset; reactivating clears it. While a subscription stays cancelled, only `service` and `image_url` can change. This rule is enforced in three places that must agree: `update_subscription`, `CANCELLED_PROTECTED_FIELDS` in `forms/editor.py` (used by the update route), and the `data-cancelled-protected` fields in `editor.html`/`editor.mjs`.
+Cancelling sets `end_date` to the next billing date after today plus the offset; reactivating clears it. While a subscription stays cancelled, only `service` and `image_url` can change. This rule is enforced in three places that must agree: `update_subscription`, `locked_values` in `forms/editor.py` (used by the update route), and the `<fieldset id="billing-details">` in `editor.html`. Browsers do not submit a disabled fieldset, so `editor.ts` adds its values back when the form is sent, which saves edits made just before cancelling. Without JavaScript, the update route fills in the saved values.
 
 ### Money
 
-Normalized monthly/yearly costs are exact `Fraction`s; rounding happens only on display, through `format_eur` (the `eur` template filter). Floats are used only for chart and sort values sent to the browser.
+Normalized monthly/yearly costs are exact `Fraction`s; rounding happens only on display, through `format_eur` in `dashboard_page.py`. Floats are used only for the widths of bars.
 
 ### Frontend
 
-- There is one main page. `/` and `/subscriptions/<id>` both render `dashboard.html`, the latter with the editor dialog open. `editor.mjs` then switches between them on the client using the History API, so URL or editor-state changes need edits on both sides.
-- The server passes data to JS through the JSON `<script>` tags at the end of `dashboard.html`; `main.js` reads them. JS finds elements by `data-*` attributes and ids in the templates.
-- Subscriptions are rendered twice, as table rows and as mobile cards. Sorting and filtering in `subscriptions.mjs` update both, matching them by `data-subscription-id`.
+- There is one main page. `/`, `/subscriptions/add` and `/subscriptions/<id>` all render `dashboard.html`, the last two with the editor open. `dashboard_page.py` is the only module that builds it. It passes the template three view objects and never a model: `page` holds what anyone may see, `owner` holds amounts, payment methods and the calendar link, and `editor` holds the open form.
+- Python computes every date, sum, share, group and letter. The page works without JavaScript, so sorting is a link, and the delete question is `?delete=1`.
+- `assets/editor.ts` fetches the editor's page on `pointerdown` and moves its form into the dialog, with the History API for the address. While you type, it asks `GET /subscriptions/preview` for the letters, the next charges and the end date. Never send the cost or the payment method there, because query strings end up in logs.
+- The scripts find elements by `data-*` attributes and ids in the templates. TypeScript is strict, without casts.
+- `assets/app.css` is plain CSS. One rule near its end gives every control its hover, pressed and focus look from `--base` and `--tint`. The header, the editor and notifications take their colors from `--day` and its three companions.
 - `assets.py` picks asset URLs by `APP_ENV`: the Vite dev server in development, none in test, and fixed `/assets/main.js` and `/assets/main.css` in production. Vite is configured to emit those unhashed names, and there is no manifest. Flask has no static folder; Vercel serves `public/`.
 
 ## Tests
@@ -63,11 +66,11 @@ Tests do not need a database. The `repository` fixture in `tests/conftest.py` mo
 
 ## Migrations
 
-Enums are native PostgreSQL types storing the enum *values*. Changing a member needs a hand-written `ALTER TYPE` migration, as in `e83b9a025f14`. `Category` values are also hardcoded in `assets/js/chart.mjs` and have matching `--category-*` colors in `assets/app.css`.
+Enums are native PostgreSQL types storing the enum *values*. Changing a member needs a hand-written `ALTER TYPE` migration, as in `e83b9a025f14`. Each `Category` value also has its colors in a `[data-category="…"]` rule in `assets/app.css`.
 
 ## Deployment
 
-Pushing to `main` deploys to production through `.github/workflows/deploy.yml` (Vercel's own Git deployments are disabled). It runs `ci.yml` first, the same checks pull requests get: lint, format, types, tests, migrations against an empty database, model drift (`flask db check`) and the frontend build. After the build it applies pending migrations to production (`PRODUCTION_DATABASE_URL` secret), then deploys. The old code keeps running against the new schema until the deploy finishes, and stays if it fails, so migrations must be backward compatible: remove or rename a column only after a release that no longer uses it.
+Pushing to `main` deploys to production through `.github/workflows/deploy.yml` (Vercel's own Git deployments are disabled). It runs `ci.yml` first, the same checks pull requests get: lint, format, types in Python and TypeScript, tests, migrations against an empty database, model drift (`flask db check`) and the frontend build. After the build it applies pending migrations to production (`PRODUCTION_DATABASE_URL` secret), then deploys. The old code keeps running against the new schema until the deploy finishes, and stays if it fails, so migrations must be backward compatible: remove or rename a column only after a release that no longer uses it.
 
 `main` only accepts squash-merged pull requests with a passing `check` job.
 

@@ -52,19 +52,23 @@ Page state persists between commands. Each command exits 1 on failure and prints
 ```bash
 $S login                                                  # through the real login form
 $S goto /                                                 # also: back, press Escape
-$S check --text '44.57€'                                  # or --absent, --disabled, --value V
-$S click --role button --name "Edit Netflix"              # exact name unless --loose
-$S fill --label Cost --within '#subscription-editor' --value 9.99
-$S select --label Status --within '#subscription-editor' --value false
-$S click --css '#save-subscription' --then-text "was updated."
-$S rows                                                   # visible subscriptions in display order
-$S resize 600 900                                         # card layout is below 1024 px
-$S clipboard
+$S check --text '44.57€ a month'                          # or --absent, --disabled, --value V
+$S click --role link --name Netflix --loose               # exact name or text unless --loose
+$S fill --label "Cost in €" --value 9.99
+$S select --label "Paid with" --value "mBank VISA"
+$S click --text Cancelled --within '#subscription-editor'
+$S click --css '#save-subscription' --then-text "Netflix saved"
+$S rows                                                   # the next charge, then the list with its headings and dates
+$S click --role link --name "Copy calendar link" --then-text "Calendar link copied"
+$S clipboard                                              # the copied link
+$S resize 402 874                                         # true widths from 320 px; the layout changes at 760 and 1240 px
+$S theme dark                                             # or light
+$S javascript off                                         # from the next page load; turn it on again afterwards
 $S feed                                                   # fetch the calendar without a session
 $S sql "SELECT service, active, end_date FROM subscriptions"   # read-only session
 ```
 
-Targets are `--role`/`--name`, `--label`, `--text` or `--css`, optionally scoped with `--within`. Scope editor fields to `#subscription-editor`. Use `--then-text` for flash messages: they disappear after 2.5 seconds.
+Targets are `--role`/`--name`, `--label`, `--text` or `--css`, optionally scoped with `--within`. Open a subscription with `--role link --loose`, because its link also contains the category and the cost. Use `--then-text` for notifications: they disappear after 3 seconds. `resize`, `theme` and `javascript` last until they are changed or the instance is cleaned up.
 
 Pick recipes from [the feature map](features/README.md).
 
@@ -85,7 +89,7 @@ A proof must:
 - confirm mutations a second way, with `sql` after the UI reports success, and `feed` when dates or status changed;
 - mock nothing. No external service is involved.
 
-Not covered here: production asset URLs, secure cookies, the Vercel build, and the Vercel Firewall login limit. Report those as unverified.
+Not covered here: Safari, touch, production asset URLs, secure cookies, the Vercel build, and the Vercel Firewall login limit. Report those as unverified.
 
 ## Cleanup
 

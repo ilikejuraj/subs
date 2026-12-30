@@ -40,13 +40,12 @@ def test_cancelled_subscription_only_emits_expiration_in_feed_window() -> None:
     assert events[0].decoded("DTEND") == date(2026, 6, 2)
 
 
-def test_dashboard_and_calendar_use_shifted_access_dates() -> None:
-    offset = -5
+def test_calendar_uses_access_dates_and_dashboard_uses_billing_dates() -> None:
     as_of = date(2026, 9, 10)
-    expected = date(2026, 9, 10)
-    saved = make_subscription(start_date=date(2026, 9, 15), billing_date_offset=offset)
+    saved = make_subscription(start_date=date(2026, 9, 15), billing_date_offset=-5)
+
     dashboard = build_dashboard_data([saved], as_of)
     calendar = build_calendar([saved], as_of, date(2026, 12, 31))
 
-    assert dashboard.rows[0].next_access_date == expected
-    assert _events(calendar)[0].decoded("DTSTART") == expected
+    assert dashboard.rows[0].event_date == date(2026, 9, 15)
+    assert _events(calendar)[0].decoded("DTSTART") == date(2026, 9, 10)

@@ -1,14 +1,13 @@
-from typing import Any, cast
+from dataclasses import asdict
+from typing import cast
 
-from flask import Blueprint, current_app, flash, redirect, render_template, request, url_for
+from flask import Blueprint, current_app, flash, redirect, request, url_for
 from werkzeug import Response
 
-from subs.formatting import format_eur
-from subs.forms.editor import CANCELLED_PROTECTED_FIELDS, EditorSubscriptionPayload, editor_values
+from subs.dashboard_page import add_editor, edit_editor, render_dashboard
+from subs.forms.editor import preview_editor, with_locked_values
 from subs.forms.subscription import SubscriptionForm, UpdateSubscriptionForm
-from subs.models.subscription import Subscription
 from subs.repositories import subscription as subscription_repository
-from subs.services.dashboard import DashboardData, build_dashboard_data
 from subs.services.subscription import (
     DuplicateSubscriptionError,
     SubscriptionNotFoundError,
@@ -31,7 +30,12 @@ def handle_missing_subscription(_error: SubscriptionNotFoundError) -> Response:
 
 @bp.get("/")
 def index() -> str:
-    return _render_dashboard()
+    return render_dashboard(sort=request.args.get("sort"))
+
+
+@bp.get("/subscriptions/add")
+def new_subscription() -> str:
+    return render_dashboard(editor=add_editor(SubscriptionForm()))
 
 
 @bp.post("/subscriptions/add")
@@ -40,38 +44,35 @@ def add_subscription() -> Response | tuple[str, int]:
     if form.validate_on_submit():
         try:
             created = create_subscription(**form.service_values())
-        except DuplicateSubscriptionError:
-            _append_field_error(form, "service", "A subscription with this service already exists.")
-            flash("That service is already in your subscriptions.", "error")
-        except SubscriptionValidationError as error:
-            _apply_service_errors(form, error)
-            flash("The subscription could not be created.", "error")
+        except (DuplicateSubscriptionError, SubscriptionValidationError) as error:
+            _add_service_errors(form, error)
         else:
-            flash(f"{created.service} was added.", "success")
+            flash(f"{created.service} added")
             return redirect(url_for("subscriptions.index"))
 
-    return _render_dashboard(form=form, editor_mode="add"), 422
+    return render_dashboard(editor=add_editor(form)), 422
+
+
+@bp.get("/subscriptions/preview")
+def preview_subscription() -> dict[str, str | None]:
+    form = SubscriptionForm(formdata=request.args, meta={"csrf": False})
+    form.validate()
+    subscription_id = request.args.get("id", type=int)
+    subscription = subscription_repository.get_subscription_by_id(subscription_id) if subscription_id else None
+    return asdict(preview_editor(form, subscription, local_today(current_app.config["TIMEZONE"])))
 
 
 @bp.get("/subscriptions/<int:subscription_id>")
 def get_subscription(subscription_id: int) -> str:
     subscription = require_subscription(subscription_id)
-    return _render_dashboard(
-        form=UpdateSubscriptionForm(formdata=None, obj=subscription),
-        editor_mode="edit",
-        editor_subscription=subscription,
-    )
+    form = UpdateSubscriptionForm(formdata=None, obj=subscription)
+    return render_dashboard(editor=edit_editor(form, subscription, asks_to_delete="delete" in request.args))
 
 
-@bp.post("/subscriptions/<int:subscription_id>/update")
+@bp.post("/subscriptions/<int:subscription_id>")
 def update_subscription_route(subscription_id: int) -> Response | tuple[str, int]:
     subscription = require_subscription(subscription_id)
-    formdata = request.form.copy()
-    if not subscription.active and formdata.get("active") == "false":
-        saved_values = editor_values(subscription)
-        for name in CANCELLED_PROTECTED_FIELDS:
-            formdata[name] = saved_values[name]
-    form = UpdateSubscriptionForm(formdata=formdata)
+    form = UpdateSubscriptionForm(formdata=with_locked_values(request.form, subscription))
     if form.validate_on_submit():
         try:
             updated = update_subscription(
@@ -80,121 +81,29 @@ def update_subscription_route(subscription_id: int) -> Response | tuple[str, int
                 as_of=local_today(current_app.config["TIMEZONE"]),
                 **form.service_values(),
             )
-        except DuplicateSubscriptionError:
-            _append_field_error(form, "service", "A subscription with this service already exists.")
-            flash("That service is already in your subscriptions.", "error")
-        except SubscriptionValidationError as error:
-            _apply_service_errors(form, error)
-            flash("The subscription could not be updated.", "error")
+        except (DuplicateSubscriptionError, SubscriptionValidationError) as error:
+            _add_service_errors(form, error)
         else:
-            flash(f"{updated.service} was updated.", "success")
+            flash(f"{updated.service} saved")
             return redirect(url_for("subscriptions.index"))
 
-    return (
-        _render_dashboard(
-            form=form,
-            editor_mode="edit",
-            editor_subscription=subscription,
-        ),
-        422,
-    )
+    return render_dashboard(editor=edit_editor(form, subscription)), 422
 
 
 @bp.post("/subscriptions/<int:subscription_id>/remove")
 def remove_subscription(subscription_id: int) -> Response:
     deleted = delete_subscription(subscription_id)
-    flash(f"{deleted.service} was permanently deleted.", "success")
+    flash(f"{deleted.service} deleted")
     return redirect(url_for("subscriptions.index"))
 
 
-def _render_dashboard(
-    *,
-    form: SubscriptionForm | UpdateSubscriptionForm | None = None,
-    editor_mode: str | None = None,
-    editor_subscription: Subscription | None = None,
-) -> str:
-    subscriptions = subscription_repository.get_all_subscriptions()
-    today = local_today(current_app.config["TIMEZONE"])
-    dashboard = build_dashboard_data(subscriptions, today)
-    if form is None:
-        form = SubscriptionForm(formdata=None)
-
-    return render_template(
-        "subscriptions/dashboard.html",
-        dashboard=dashboard,
-        form=form,
-        status_form=form if isinstance(form, UpdateSubscriptionForm) else UpdateSubscriptionForm(formdata=None),
-        add_defaults=editor_values(),
-        editor_mode=editor_mode,
-        editor_subscription=editor_subscription,
-        subscription_data=_subscription_data(dashboard),
-        chart_data=[
-            {
-                "category": spending.category.value,
-                "monthlyCost": str(float(spending.monthly_cost)),
-                "yearlyCost": str(float(spending.yearly_cost)),
-                "subscriptions": [
-                    {
-                        "service": subscription.service,
-                        "monthlyCost": str(float(subscription.monthly_cost)),
-                        "yearlyCost": str(float(subscription.yearly_cost)),
-                        "monthlyCostLabel": format_eur(subscription.monthly_cost),
-                        "yearlyCostLabel": format_eur(subscription.yearly_cost),
-                    }
-                    for subscription in spending.subscriptions
-                ],
-            }
-            for spending in dashboard.category_spending
-        ],
-        calendar_feed_url=url_for(
-            "calendar.ical",
-            token=current_app.config["CALENDAR_FEED_TOKEN"],
-            _external=True,
-        ),
-        today=today,
-    )
-
-
-def _subscription_data(dashboard: DashboardData) -> dict[str, EditorSubscriptionPayload]:
-    return {
-        str(row.subscription.id): {
-            "id": row.subscription.id,
-            "values": editor_values(row.subscription),
-            "endDate": (
-                row.subscription.end_date.strftime("%d.%m.%Y") if row.subscription.end_date is not None else ""
-            ),
-            "editorUrl": url_for(
-                "subscriptions.get_subscription",
-                subscription_id=row.subscription.id,
-            ),
-            "updateUrl": url_for(
-                "subscriptions.update_subscription_route",
-                subscription_id=row.subscription.id,
-            ),
-            "removeUrl": url_for(
-                "subscriptions.remove_subscription",
-                subscription_id=row.subscription.id,
-            ),
-        }
-        for row in dashboard.rows
-    }
-
-
-def _append_field_error(
-    form: SubscriptionForm | UpdateSubscriptionForm,
-    field_name: str,
-    message: str,
+def _add_service_errors(
+    form: SubscriptionForm, error: DuplicateSubscriptionError | SubscriptionValidationError
 ) -> None:
-    field: Any = getattr(form, field_name, None)
-    if field is None:
-        form.form_errors.append(message)
-        return
-    cast(list[str], field.errors).append(message)
-
-
-def _apply_service_errors(
-    form: SubscriptionForm | UpdateSubscriptionForm,
-    error: SubscriptionValidationError,
-) -> None:
-    for field_name, message in error.errors.items():
-        _append_field_error(form, field_name, message)
+    if isinstance(error, DuplicateSubscriptionError):
+        errors = {"service": f"{form.service.data} is already on your list."}
+    else:
+        errors = error.errors
+    for field_name, message in errors.items():
+        target = form[field_name].errors if field_name in form else form.form_errors
+        cast(list[str], target).append(message)
