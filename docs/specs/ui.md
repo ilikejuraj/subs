@@ -49,7 +49,7 @@ The date logic must stay in Python. The prototype's JavaScript copy of it exists
 ## Pages besides the dashboard
 
 - **Login.** `/login` is the guest page with the login form open.
-- **Expired form.** `errors/csrf.html` has the black header, one sentence, and a link to the page.
+- **Expired form.** `errors/csrf.html` has the black header, what to do, and a link to the page.
 
 ## Rules
 

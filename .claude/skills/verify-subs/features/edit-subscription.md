@@ -32,7 +32,7 @@ Preconditions:
 - **Select text too far.** Letting go outside must not close the editor, or the edits are lost. Run `$S drag-out --label Service`, then `$S check --css '#subscription-editor[open]'`. Run `$S press Escape`. It ends `at: /`.
 - **Cancelled earlier.** Run `$S goto /subscriptions/4` and `$S proof edit-cancelled`: `End date` is 20 days after launch, the same as in `$S sql "SELECT end_date FROM subscriptions WHERE id = 4"`. Return with `$S goto /`.
 - **Unknown address.** Run `$S goto /subscriptions/999 --then-text "That subscription could not be found."`. It ends `at: /`.
-- **Rejected edit.** Run `$S goto /subscriptions/1`, `$S fill --label Service --value "Cloud Storage"`, then `$S click --css '#save-subscription' --then-text "Cloud Storage is already on your list."`. It stays `at: /subscriptions/1`. Run `$S reload --then-text "Edit"`, then `$S check --label Service --value Netflix`: the editor shows the saved values, and the browser did not send the form again. Return with `$S goto /`.
+- **Rejected edit.** Run `$S goto /subscriptions/1`, `$S fill --label Service --value "Cloud Storage"`, then `$S click --css '#save-subscription' --then-text "Cloud Storage is already on your list."`. It stays `at: /subscriptions/1`. Run `$S check --css '#service:focus'`: the wrong field has the focus. Run `$S reload --then-text "Edit"`, then `$S check --label Service --value Netflix`: the editor shows the saved values, and the browser did not send the form again. Return with `$S goto /`.
 - **Cancel with a new cost.** Run:
   - `$S click --role link --name "Verify Radio" --loose --then-text "Edit"`
   - `$S fill --label "Cost in €" --value 11`
