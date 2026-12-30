@@ -26,7 +26,8 @@ $S launch --empty   # migrated, no subscriptions
 `launch` returns only when the app is usable: database created, all migrations applied, data seeded, Flask, Vite and headless Chromium answering, and the login form loaded. It prints `ready: http://localhost:<port>`, the passphrase, and the evidence directory. If it fails, it stops what it started and prints the failing log. The first run also downloads Chromium to Playwright's user cache.
 
 - Flask runs without a reloader. After changing Python, templates or migrations, run `cleanup` and `launch` again. Vite serves JS and CSS changes live; reload with `goto`.
-- One instance per checkout. A second `launch` is refused, so do not drive an instance another agent is using. Separate worktrees can run at the same time, and a developer's own servers on 5000 and 5173 do not conflict.
+- One instance per checkout. A second `launch` is refused, so do not drive an instance another agent is using. Separate worktrees can run at the same time.
+- Vite runs only once per checkout. While `bun run dev` runs in this one, `launch` fails with "Found another Vite dev process". Ask the owner to stop that server, or launch from a new worktree. `git worktree add --detach <path> HEAD` creates one at your commit. It has no uncommitted changes, so copy yours into it before `launch`, and compare `git diff` in both.
 
 The seed (`scripts/seed.sql`):
 
