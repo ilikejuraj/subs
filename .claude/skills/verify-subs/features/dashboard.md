@@ -5,7 +5,7 @@ The one page shows the next charge in its header, every subscription with its ne
 ## Sub-features
 
 - `page-next` shows the day of the next charge and what is charged on it.
-- `page-groups` lists the other subscriptions by date, with an access note and the cancelled ones in gray.
+- `page-groups` lists the other subscriptions by date, with an access note. The cancelled ones are gray, but their category keeps its color.
 - `page-sort` sorts by date, cost per month, or name.
 - `page-totals` shows spending for active subscriptions only.
 - `page-months` shows what is charged in each of the next 12 months.
