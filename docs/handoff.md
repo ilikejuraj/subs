@@ -41,6 +41,8 @@ If the deploy succeeds but production is broken, undo it first and look for the 
 
 **Never remove a migration file, not even in an undo.** The database remembers the last migration it ran. If that file is gone, `flask db upgrade` fails and no deploy works anymore. PR 5 and PR 7 contain migrations, so do not use a plain `gh pr revert` for them. For PR 5, undo the code but keep the migration file and the two columns in the model. PR 7 cannot be undone this way, because the data is gone. Stop and tell the owner.
 
+**Going back to a version before PR 6 can bring old logins back,** because that version reads the login from the session. Ask the owner to set a new `SECRET_KEY` in Vercel at the same time. Going back to a version before PR 5 also breaks saving a subscription that has a website such as `voyo.sk` in the icon field, until that field is cleared.
+
 ## When you may merge
 
 All of these must be true at the same time:
@@ -90,6 +92,7 @@ CodeRabbit starts by itself when the pull request opens and after each push. A g
 - The summary does not say that the review was skipped, paused, limited, or failed.
 - Every review thread is answered and resolved, including the ones GitHub marks as outdated.
 - You have read the summary comment itself. It can name a risk that has no thread.
+- You have read the merge risk **and** the security architecture risk. The findings behind them are only on CodeRabbit's website, behind "View findings" or "View Merge Risk details". Judge each one like a comment, and tell the owner about each one that you leave.
 
 The `coderabbit-review` skill has a query that lists all threads. To wait without polling, use `gh event listen --help`.
 
