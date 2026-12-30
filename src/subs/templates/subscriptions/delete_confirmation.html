@@ -11,7 +11,7 @@
     <h2 id="delete-confirmation-title" class="text-xl font-semibold tracking-tight">Delete <span id="delete-service-name">this subscription</span>?</h2>
     <p id="delete-confirmation-description" class="mt-2 text-sm leading-6 text-base-content/70">The subscription will be permanently removed from the dashboard and calendar feed.</p>
     <form id="delete-subscription-form" method="post" action="" class="mt-6 flex flex-col-reverse gap-4 sm:flex-row sm:justify-end">
-      {{ delete_form.hidden_tag() }}
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="btn btn-ghost rounded-box" type="button" data-cancel-delete>Keep subscription</button>
       <button class="btn btn-error rounded-box" type="submit" disabled>Delete permanently</button>
     </form>

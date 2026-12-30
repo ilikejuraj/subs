@@ -4,7 +4,6 @@ from flask import Blueprint, current_app, flash, redirect, render_template, requ
 from werkzeug import Response
 
 from subs.formatting import format_eur
-from subs.forms.action import ActionForm
 from subs.forms.editor import CANCELLED_PROTECTED_FIELDS, EditorSubscriptionPayload, editor_values
 from subs.forms.subscription import SubscriptionForm, UpdateSubscriptionForm
 from subs.models.subscription import Subscription
@@ -160,8 +159,6 @@ def _render_dashboard(
             token=current_app.config["CALENDAR_FEED_TOKEN"],
             _external=True,
         ),
-        logout_form=ActionForm(prefix="logout"),
-        delete_form=ActionForm(prefix="delete"),
         today=today,
     )
 
