@@ -2,12 +2,11 @@
 {% from "components/forms.html" import control, error %}
 {% from "components/icon.html" import icon %}
 
-{% macro facts(row, in_header) %}
+{% macro facts(row) %}
   {{ icon(row.letters, row.icon, row.icon_fills_tile) }}
   <span class="name">{{ row.service }}</span>
   <span class="category">
-    {%- if not in_header %}<i class="mark" data-category="{{ row.category }}"></i>{% endif -%}
-    {{ row.category }}{{ ", " ~ row.ending if row.ending }}
+    <i class="mark" data-category="{{ row.category }}"></i>{{ row.category }}{{ ", " ~ row.ending if row.ending }}
     {% if row.access_note %}<span class="access">{{ row.access_note }}</span>{% endif %}
   </span>
 {% endmacro %}
@@ -21,14 +20,14 @@
       href="{{ url_for('subscriptions.get_subscription', subscription_id=row.id) }}"
       data-subscription-id="{{ row.id }}"
     >
-      {{ facts(row, in_header) }}
+      {{ facts(row) }}
       <span class="schedule">{{ amounts.charge ~ " " if by_cost and row.schedule != "monthly" }}{{ row.schedule }}</span>
       <span class="payment">{{ amounts.payment_method }}</span>
       <span class="cost">{{ amounts.monthly if by_cost else amounts.charge }}</span>
     </a>
   {% else %}
     <div class="row{{ ' off' if not row.active }}">
-      {{ facts(row, in_header) }}
+      {{ facts(row) }}
       <span class="schedule">{{ page.percents[row.id] ~ "%" if by_cost else row.schedule }}</span>
     </div>
   {% endif %}

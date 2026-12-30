@@ -234,6 +234,16 @@ def test_browser_icons_are_files_that_vercel_serves(client: FlaskClient) -> None
         assert (Path(__file__).parents[1] / "public" / link.attributes["href"].removeprefix("/")).is_file()
 
 
+def test_every_subscription_shows_the_color_of_its_category(client: FlaskClient, repository: Repository) -> None:
+    page = read_page(client.get("/"))
+    marks = {
+        row.attributes["data-subscription-id"]: row.find("i", class_="mark").attributes["data-category"]
+        for row in page.find_all("a", class_="row")
+    }
+
+    assert marks == {str(row.id): row.category.value for row in repository.rows}
+
+
 def _header_colors(page: Element) -> tuple[str | None, str | None, list[str]]:
     header = page.find("header").attributes
     toolbar = [meta.attributes["content"] for meta in page.find_all("meta", name="theme-color")]

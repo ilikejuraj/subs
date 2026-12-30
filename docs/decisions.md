@@ -23,7 +23,7 @@ Say so if you disagree with any of these.
 ## Settled by you
 
 - The UI is design A2. The header uses the full icon color in light and dark mode.
-- Categories have small dots, and the monthly chart is split by category.
+- Categories have small dots, and the monthly chart is split by category. In the header, the dot has an outline in the color of the text, because the logo can have the color of the category.
 - The service link goes away.
 - The frontend uses no framework. Flask renders the HTML, with small TypeScript modules and plain CSS.
 - Icons come from dashboard-icons, and the server stores a copy.
