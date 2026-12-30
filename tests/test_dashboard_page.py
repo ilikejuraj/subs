@@ -1,6 +1,7 @@
 from collections.abc import Callable
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 from conftest import Repository
@@ -222,6 +223,25 @@ def test_row_shows_the_stored_icon_or_letters(client: FlaskClient, repository: R
     assert tiles["1"].attributes["class"] == "icon"
     assert tiles["2"].attributes["class"] == "icon full"
     assert (tiles["3"].text, tiles["3"].find_all("img")) == ("PP", [])
+
+
+def test_browser_icons_are_files_that_vercel_serves(client: FlaskClient) -> None:
+    page = read_page(client.get("/"))
+    links = page.find_all("link", rel="icon") + page.find_all("link", rel="apple-touch-icon")
+
+    assert len(links) == 3
+    for link in links:
+        assert (Path(__file__).parents[1] / "public" / link.attributes["href"].removeprefix("/")).is_file()
+
+
+def test_every_subscription_shows_the_color_of_its_category(client: FlaskClient, repository: Repository) -> None:
+    page = read_page(client.get("/"))
+    marks = {
+        row.attributes["data-subscription-id"]: row.find("i", class_="mark").attributes["data-category"]
+        for row in page.find_all("a", class_="row")
+    }
+
+    assert marks == {str(row.id): row.category.value for row in repository.rows}
 
 
 def _header_colors(page: Element) -> tuple[str | None, str | None, list[str]]:

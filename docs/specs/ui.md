@@ -30,6 +30,7 @@ The fill of the status and the category is one highlight that slides to the new 
 - A cancelled subscription is gray, but its category keeps its full color.
 - Every date in the list has the same weight. In the prototype, nearer dates are bolder.
 - The footer says "Made by Juraj".
+- The subscriptions in the header have a category dot too, with an outline.
 
 ## What the build must keep
 
