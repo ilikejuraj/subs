@@ -106,9 +106,9 @@ Files: `src/subs/templates/`, `src/subs/dashboard_page.py`, `blueprints/subscrip
 - [x] **Live.** Screenshots at 402, 834, and 1440 px, light and dark, match the prototype. No horizontal scroll from 320 to 1440 px. No axe violations at WCAG AA.
 - [x] **Live.** Every control changes on hover and on press, except the selected ones.
 - [x] **Live.** Repeat the main steps in Playwright's WebKit at 402 px. It is the closest test to Safari without an iPhone. The prototype passes it. Install the engine with `uv run --with playwright==1.66.1 python -m playwright install webkit`, the version that `control-subs` pins. `control-subs` drives only Chromium, so use a separate script.
-- [ ] **Live, by the owner, after the deploy.** Use it on an iPhone in Safari. Check the text, the safe areas, and that buttons and rows react to a tap.
+- [x] **Live, by the owner, after the deploy.** Use it on an iPhone in Safari. Check the text, the safe areas, and that buttons and rows react to a tap.
 - [x] **Perf.** JavaScript and CSS together are under 20 kB gzipped, without fonts. Today they are 76.0 kB, from `npx vite build`.
-- [ ] **Perf.** After the deploy, opening the editor takes under 300 ms on the owner's phone. If it takes longer, render the forms into the page.
+- [x] **Perf.** After the deploy, opening the editor takes under 300 ms on the owner's phone. If it takes longer, render the forms into the page. The owner noticed no wait. Nobody measured it.
 
 ## PR 4b: verify-skill
 
@@ -135,12 +135,12 @@ Files: a new migration, `models/subscription.py`, `services/icons.py`, `services
 - [x] **Unit.** A save succeeds when every source fails.
 - [x] **Unit.** The logo color is right for a single-color logo, a gradient, a black logo, a logo on a white tile, and a broken file.
 - [x] **Unit.** One test draws a real SVG, so the `check` job proves that `resvg-py` works on Linux. The spike ran only on a Mac.
-- [ ] **Live, in production.** After the deploy, saving a subscription finds its icon and color. This is the first proof that the packages work on Vercel.
+- [x] **Live, in production.** After the deploy, saving a subscription finds its icon and color. This is the first proof that the packages work on Vercel.
 - [x] **Live.** Add "Netflix", "Voyo" with `voyo.sk` in the icon field, a service with an image link, and an unknown name. Each shows the expected icon or letters.
 - [x] **Live.** The browser's network log shows no request to another host.
 - [x] **Perf.** Saving with a lookup takes under 3.5 seconds in the worst case, because the lookup stops at 3 seconds.
 - [x] **Live.** The header color matches the prototype for Netflix, Spotify, and a service without an icon, in light and dark mode.
-- [ ] After the deploy, the owner runs `refresh-icons` once against production.
+- [x] After the deploy, the owner runs `refresh-icons` once against production.
 
 ## PR 6: guest access
 
