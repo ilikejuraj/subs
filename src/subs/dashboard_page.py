@@ -117,7 +117,6 @@ class OwnerView:
 class EditorView:
     form: SubscriptionForm
     preview: EditorPreview
-    icon: str | None
     focus: str
     subscription_id: int | None = None
     saved_service: str = ""
@@ -150,7 +149,6 @@ def add_editor(form: SubscriptionForm) -> EditorView:
     return EditorView(
         form=form,
         preview=preview_editor(form, None, local_today(current_app.config["TIMEZONE"])),
-        icon=None,
         focus=next(iter(form.errors), None) or "title",
     )
 
@@ -164,7 +162,6 @@ def edit_editor(
     return EditorView(
         form=form,
         preview=preview_editor(form, subscription, local_today(current_app.config["TIMEZONE"])),
-        icon=subscription.icon,
         focus="keep" if asks_to_delete else next(editable_errors, None) or "title",
         subscription_id=subscription.id,
         saved_service=subscription.service,

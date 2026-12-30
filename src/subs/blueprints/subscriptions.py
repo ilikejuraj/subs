@@ -1,5 +1,5 @@
 from dataclasses import asdict
-from typing import cast
+from typing import Any, cast
 
 from flask import Blueprint, current_app, flash, redirect, request, url_for
 from werkzeug import Response
@@ -54,12 +54,14 @@ def add_subscription() -> Response | tuple[str, int]:
 
 
 @bp.get("/subscriptions/preview")
-def preview_subscription() -> dict[str, str | None]:
+def preview_subscription() -> dict[str, Any]:
+    """Answers at once, except with `look_up_icon`, which can take as long as a lookup."""
     form = SubscriptionForm(formdata=request.args, meta={"csrf": False})
     form.validate()
     subscription_id = request.args.get("id", type=int)
     subscription = subscription_repository.get_subscription_by_id(subscription_id) if subscription_id else None
-    return asdict(preview_editor(form, subscription, local_today(current_app.config["TIMEZONE"])))
+    today = local_today(current_app.config["TIMEZONE"])
+    return asdict(preview_editor(form, subscription, today, look_up_icon="look_up_icon" in request.args))
 
 
 @bp.get("/subscriptions/<int:subscription_id>")
