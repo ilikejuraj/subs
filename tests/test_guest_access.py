@@ -143,7 +143,6 @@ def test_guest_page_does_not_depend_on_private_values(app: Flask, filled: Reposi
         row.cost = Decimal(cost)
         row.start_date = start_date
         row.payment_method = PaymentMethod.MBANK_VISA if row.id != 2 else PaymentMethod.MBANK_MASTERCARD
-        row.url = "https://other.example.org"
         row.image_url = row.image_url and "https://other.example.org/icon.png"
 
     assert [_sent(response) for response in _answers_to_a_guest(app.test_client())] == before

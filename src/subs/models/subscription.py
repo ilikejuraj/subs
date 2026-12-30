@@ -100,13 +100,6 @@ class Subscription(db.Model):  # ty: ignore[unsupported-base]
         nullable=False,
     )
 
-    # Only refresh-icons reads the saved links, and they cannot be restored.
-    url: Mapped[str | None] = mapped_column(
-        Text,
-        nullable=True,
-        deferred=True,
-    )
-
     # What the owner typed into the icon field, an image link or a website.
     image_url: Mapped[str | None] = mapped_column(
         Text,
