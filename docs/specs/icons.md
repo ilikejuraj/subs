@@ -68,6 +68,15 @@ Add one nullable `icon` text column that holds a data URI. The page puts it stra
 
 The 60 icons total 111 KB. The median is 1.2 KB and the largest is 17 KB.
 
+Every load of the page sends all icons again, so Subs stores a small copy of a large picture. The shorter side of the copy has 192 px. That is the largest tile, 64 px, on a screen with 3 pixels per point. The shorter side counts, because a picture from the icon field fills its tile. The copy is a lossless WebP. A photo is stored upright, and an animation as its first picture.
+
+These pictures are stored as they are:
+
+- Every SVG.
+- A picture whose shorter side has 192 px or less, however long the other side is.
+- A picture whose copy would not be smaller, or cannot be made. A WebP has at most 16,383 px on a side, and Pillow cannot turn a photo with damaged EXIF data.
+- A picture whose colors would change in the copy. This is one with CMYK colors, 16-bit gray, or a color profile that is not RGB. An RGB profile, such as Display P3, goes into the copy.
+
 The existing `image_url` column holds the icon field. Its validation must also accept a website.
 
 ## Logo color
@@ -75,6 +84,8 @@ The existing `image_url` column holds the icon field. Its validation must also a
 The header and the editor take their color from the logo. The server reads it when it stores the icon, and saves it in a second nullable column, `icon_color`.
 
 ![The colors read from 60 logos](../prototypes/a2-agenda/logo-colors.webp)
+
+The color comes from the original picture, not from the small copy.
 
 The rule has four steps:
 

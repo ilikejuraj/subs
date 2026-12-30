@@ -47,6 +47,9 @@ Facts found while planning the overhaul that the code does not make obvious. `CL
 - `resvg-py` holds Python's global lock while it draws, and deeply nested masks crash it. A small SVG of nested `<use>` elements draws for more than 40 seconds. `_draw_svg` therefore draws in a separate process, which is killed when the time of the lookup is over. A picture that crashes it is not an icon.
 - The drawing process gets the app's `sys.path`, because Vercel adds the packages there. If it cannot start, SVG icons are missing and the log says "The process that draws SVG icons cannot start".
 - A timeout in `urllib` covers one socket operation. A server that sends one byte per second never reaches it. `find_icon` therefore waits for a thread and gives up.
+- `Image.thumbnail` changes the picture itself. After `_logo_color` has read a bitmap, only 256 px of it are left, so `_small_copy` opens the file again.
+- When `ImageOps.exif_transpose` turns a picture, it writes the EXIF data again. Damaged data then raises a `struct.error`, a `TypeError` or an `AttributeError`, so `_small_copy` keeps the original.
+- Pillow cuts 16-bit gray off at 255, so nearly everything becomes white. `_small_copy` keeps such a picture as it is.
 - Simple Icons answers 403 to the default `User-Agent` of `urllib`.
 
 ## Testing

@@ -7,6 +7,7 @@ Subs finds the icon of a service, stores a copy, and colors the header, the edit
 - `icons-name` finds an icon for the name of a service.
 - `icons-website` uses the icon of a website from the icon field.
 - `icons-link` uses an image link from the icon field.
+- `icons-large` stores a small copy of a large picture.
 - `icons-failed` saves the subscription with letters when no icon loads.
 - `icons-colors` colors the header, the editor and the notification, in light and dark mode.
 - `icons-refresh` looks up the icons of all saved subscriptions.
@@ -40,6 +41,14 @@ Preconditions:
   - `$S proof icons-website`: the icon fills its tile, and the top of the editor is blue.
   - `$S click --css '#save-subscription' --then-text "Voyo saved"`
   - `$S sql "SELECT service, image_url, left(icon, 22) AS icon, icon_color FROM subscriptions WHERE service = 'Voyo'" --save icons-website`: `voyo.sk`, a PNG and `#5178f7`.
+- **Large picture.** The [large icon](../fixtures/large-icon.png) has 1024 px. Run:
+  - `$S click --role link --name Voyo --loose --then-text "Edit"`
+  - `$S fill --label Icon --value '{fixtures}/large-icon.png'`
+  - `$S check --text "Using your image link."`
+  - `$S check --css '#subscription-editor form[style*="--logo: #df2b4b"] .icon img[src^="data:image/webp;base64,"]'`
+  - `$S proof icons-large`: a sharp red circle on white fills the tile.
+  - `$S click --css '#save-subscription' --then-text "Voyo saved"`
+  - `$S sql "SELECT service, left(icon, 23) AS icon, length(icon) < 5000 AS is_small, icon_color FROM subscriptions WHERE service = 'Voyo'" --save icons-large`: a small WebP and `#df2b4b`.
 - **Failed lookup.** The new icon field has no icon, so the old one must go. Run:
   - `$S click --role link --name Voyo --loose --then-text "Edit"`
   - `$S fill --label Icon --value '{fixtures}/missing.svg'`

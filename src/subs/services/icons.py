@@ -6,6 +6,7 @@ import logging
 import math
 import os
 import re
+import struct
 import subprocess
 import sys
 import time
@@ -22,7 +23,7 @@ from xml.etree import ElementTree
 
 import click
 from flask.cli import with_appcontext
-from PIL import Image
+from PIL import Image, ImageOps
 from werkzeug.urls import iri_to_uri
 
 from subs.extensions import db
@@ -44,6 +45,7 @@ _SVG_ROOT = "{http://www.w3.org/2000/svg}svg"
 _SVG_REFERENCES = ("href", "{http://www.w3.org/1999/xlink}href")
 _BITMAP_FORMATS = ("PNG", "WEBP", "ICO", "JPEG", "GIF", "BMP", "AVIF")
 _DRAWN_SIZE = 256
+_STORED_SIZE = 192  # the largest tile, 64 px, on a screen with 3 pixels per point
 # Pillow refuses to open a picture with more than twice as many pixels, also inside an ICO file.
 Image.MAX_IMAGE_PIXELS = 8_000_000
 _BROKEN_PICTURE_ERRORS = (
@@ -54,6 +56,7 @@ _BROKEN_PICTURE_ERRORS = (
     Image.DecompressionBombError,
     subprocess.SubprocessError,
 )
+_DAMAGED_EXIF_ERRORS = (struct.error, TypeError, AttributeError)  # Pillow writes the data again when it turns a picture
 
 # resvg can draw for minutes while it holds Python's global lock, and it can crash. Only a process can be stopped.
 _STARTED = b"started\n"
@@ -221,7 +224,28 @@ def read_icon(media_type: str, data: bytes, seconds: float = TIME_LIMIT_SECONDS)
         color = _logo_color(picture)
     except _BROKEN_PICTURE_ERRORS:
         return None
+    if media_type != _SVG:
+        media_type, data = _small_copy(media_type, data)
     return Icon(data_uri=f"data:{media_type};base64,{base64.b64encode(data).decode()}", color=color)
+
+
+def _small_copy(media_type: str, data: bytes) -> tuple[str, bytes]:
+    """The picture in the size that the page needs, or unchanged when a copy is not smaller or would look different."""
+    file = io.BytesIO()
+    try:
+        picture = ImageOps.exif_transpose(_open_bitmap(data))
+        scale = _STORED_SIZE / min(picture.size)
+        profile = picture.info.get("icc_profile")
+        if scale >= 1 or picture.mode in ("CMYK", "I;16") or (profile and profile[16:20] != b"RGB "):
+            return media_type, data
+        picture = picture.convert("RGBA" if picture.has_transparency_data else "RGB")
+        size = (round(picture.width * scale), round(picture.height * scale))
+        picture.resize(size, Image.Resampling.LANCZOS).save(file, "WEBP", lossless=True, icc_profile=profile)
+    except (*_BROKEN_PICTURE_ERRORS, *_DAMAGED_EXIF_ERRORS) as error:
+        _logger.warning("An icon keeps its size, because the smaller copy failed: %s", type(error).__name__)
+        return media_type, data
+    copy = file.getvalue()
+    return ("image/webp", copy) if len(copy) < len(data) else (media_type, data)
 
 
 def _open_bitmap(data: bytes) -> Image.Image:
