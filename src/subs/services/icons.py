@@ -3,15 +3,32 @@
 import base64
 import io
 import math
+import re
+import time
+import unicodedata
 from collections import Counter, defaultdict
+from collections.abc import Iterator
 from dataclasses import dataclass
+from http.client import HTTPException
+from queue import Empty, SimpleQueue
+from threading import Thread
 from typing import cast
+from urllib import request
 from xml.etree import ElementTree
 
 import resvg_py
 from PIL import Image
+from werkzeug.urls import iri_to_uri
 
 type Rgb = tuple[int, int, int]
+
+DASHBOARD_ICONS = "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons"
+SIMPLE_ICONS = "https://cdn.simpleicons.org"
+WEBSITE_ICONS = "https://www.google.com/s2/favicons"
+
+TIME_LIMIT_SECONDS = 3.0
+_SIZE_LIMIT = 200_000
+_PLAN_WORD = re.compile(r"-(premium|plus|pro|nitro|unlimited|online|one)$")
 
 _SVG = "image/svg+xml"
 _SVG_ROOT = "{http://www.w3.org/2000/svg}svg"
@@ -48,6 +65,94 @@ class _Shade:
     @property
     def hue_step(self) -> int:
         return int(math.degrees(math.atan2(self.b, self.a)) % 360 // _HUE_STEP) % _HUE_STEPS
+
+
+def find_icon(service: str, icon_field: str | None) -> Icon | None:
+    """The first icon that a source has. The answer comes within the time limit, whatever the sources do."""
+    deadline = time.monotonic() + TIME_LIMIT_SECONDS
+    found: SimpleQueue[Icon | None] = SimpleQueue()
+
+    def search() -> None:
+        found.put(next(_icons(service, icon_field, deadline), None))
+
+    # Python cannot interrupt a hanging DNS lookup or a server that sends one byte per second. It can stop waiting.
+    Thread(target=search, daemon=True).start()
+    try:
+        return found.get(timeout=TIME_LIMIT_SECONDS)
+    except Empty:
+        return None
+
+
+def is_image_link(icon_field: str) -> bool:
+    """The icon field holds an image link or a website."""
+    return re.match(r"https?://", icon_field, re.IGNORECASE) is not None
+
+
+def _icons(service: str, icon_field: str | None, deadline: float) -> Iterator[Icon]:
+    for address in _addresses(service, icon_field):
+        answer = _download(address, deadline)
+        icon = read_icon(*answer) if answer else None
+        if icon:
+            yield icon
+
+
+def _addresses(service: str, icon_field: str | None) -> Iterator[str]:
+    if icon_field:
+        yield icon_field if is_image_link(icon_field) else f"{WEBSITE_ICONS}?sz=128&domain={icon_field}"
+        return
+    slugs = _slugs(service)
+    for slug in slugs:
+        yield f"{DASHBOARD_ICONS}/svg/{slug}.svg"
+        yield f"{DASHBOARD_ICONS}/webp/{slug}.webp"
+    for slug in slugs:
+        yield f"{SIMPLE_ICONS}/{slug.replace('-', '')}"
+
+
+def _slugs(service: str) -> list[str]:
+    """The names a catalog may use for a service, with and without the word for its plan."""
+    letters = unicodedata.normalize("NFKD", service.lower().replace("+", " plus"))
+    plain = "".join(letter for letter in letters if not unicodedata.combining(letter))
+    slug = re.sub(r"[^a-z0-9]+", "-", plain).strip("-")
+    return [name for name in dict.fromkeys([slug, _PLAN_WORD.sub("", slug)]) if name]
+
+
+def _http_only() -> request.OpenerDirector:
+    """Without handlers for files and other protocols, no redirect can lead to them."""
+    opener = request.OpenerDirector()
+    for handler in (
+        request.HTTPHandler,
+        request.HTTPSHandler,
+        request.HTTPRedirectHandler,
+        request.HTTPErrorProcessor,
+        request.HTTPDefaultErrorHandler,
+        request.UnknownHandler,
+    ):
+        opener.add_handler(handler())
+    opener.addheaders = [("User-Agent", "Mozilla/5.0")]  # Simple Icons refuses the default of urllib
+    return opener
+
+
+_http = _http_only()
+
+
+def _download(address: str, deadline: float) -> tuple[str, bytes] | None:
+    """The media type and the content of a picture, or None when there is none in time."""
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        return None
+    data = b""
+    try:
+        with _http.open(iri_to_uri(address), timeout=remaining) as response:
+            media_type = response.headers.get_content_type()
+            if not media_type.startswith("image/"):
+                return None
+            while chunk := response.read1():
+                data += chunk
+                if len(data) > _SIZE_LIMIT or time.monotonic() > deadline:
+                    return None
+    except OSError, HTTPException, ValueError:
+        return None
+    return media_type, data
 
 
 def read_icon(media_type: str, data: bytes) -> Icon | None:

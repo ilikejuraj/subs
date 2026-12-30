@@ -1,7 +1,8 @@
+import socket
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, tzinfo
-from typing import Self
+from typing import Any, Self
 from unittest.mock import Mock
 
 import pytest
@@ -18,6 +19,32 @@ from subs.services import subscription as subscription_service
 
 TEST_PASSPHRASE = "correct horse battery staple"
 TEST_PASSPHRASE_HASH = generate_password_hash(TEST_PASSPHRASE, method="pbkdf2:sha256:1")
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _contacted_hosts() -> Iterator[list[str]]:
+    """Cut the tests off from the network, except for servers on this computer."""
+    contacted: list[str] = []
+    find_address = socket.getaddrinfo
+
+    def find_local_address(host: str, *args: Any, **kwargs: Any) -> list[Any]:
+        if host != "127.0.0.1":
+            contacted.append(host)
+            raise OSError("The tests have no network")
+        return find_address(host, *args, **kwargs)
+
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        monkeypatch.setattr(socket, "getaddrinfo", find_local_address)
+        yield contacted
+
+
+@pytest.fixture(autouse=True)
+def _no_network(_contacted_hosts: list[str]) -> Iterator[None]:
+    """The code under test expects connection errors, so a blocked request must fail the test here."""
+    yield
+    contacted = _contacted_hosts.copy()
+    _contacted_hosts.clear()
+    assert not contacted, "The test tried to reach another host"
 
 
 @pytest.fixture

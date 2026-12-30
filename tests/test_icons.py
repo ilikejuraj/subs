@@ -1,11 +1,18 @@
 import base64
 import io
+import socket
+import threading
+import time
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
 from PIL import Image, ImageDraw
 
-from subs.services.icons import read_icon
+from subs.services import icons
+from subs.services.icons import find_icon, read_icon
 
 SVG = "image/svg+xml"
 HALVES = '<path fill="{}" d="M0 0h4v8H0z"/><path fill="{}" d="M4 0h4v8H4z"/>'
@@ -141,3 +148,246 @@ def test_tall_drawing_is_drawn_small() -> None:
     tall = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 9000"><path fill="#00f" d="M0 0h1v9000H0z"/></svg>'
 
     assert _color(SVG, tall) == "#0000ff"
+
+
+type Answer = Callable[[BaseHTTPRequestHandler], None]
+
+
+@dataclass
+class Sources:
+    """A server on this computer that stands in for the catalogs and for every website."""
+
+    address: str
+    answers: dict[str, Answer] = field(default_factory=dict)
+    requests: list[str] = field(default_factory=list)
+    headers: list[dict[str, str]] = field(default_factory=list)
+
+
+@pytest.fixture
+def sources(monkeypatch: pytest.MonkeyPatch) -> Iterator[Sources]:
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            sources.requests.append(self.path)
+            sources.headers.append(dict(self.headers))
+            try:
+                sources.answers.get(self.path, lambda handler: handler.send_error(404))(self)
+            except OSError:  # the lookup gave up and closed the connection
+                pass
+
+        def log_message(self, format: str, *args: object) -> None:
+            pass
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        sources = Sources(f"http://127.0.0.1:{server.server_port}")
+        monkeypatch.setattr(icons, "DASHBOARD_ICONS", f"{sources.address}/dashboard")
+        monkeypatch.setattr(icons, "SIMPLE_ICONS", f"{sources.address}/simple")
+        monkeypatch.setattr(icons, "WEBSITE_ICONS", f"{sources.address}/website")
+        threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
+        yield sources
+        server.shutdown()
+
+
+def _answer(data: bytes, media_type: str = SVG) -> Answer:
+    def answer(handler: BaseHTTPRequestHandler) -> None:
+        handler.send_response(200)
+        handler.send_header("Content-Type", media_type)
+        handler.end_headers()
+        handler.wfile.write(data)
+
+    return answer
+
+
+def _drawing(color: str) -> bytes:
+    return _svg(f'<path fill="{color}" d="M0 0h8v8H0z"/>')
+
+
+def _redirect(address: str) -> Answer:
+    def answer(handler: BaseHTTPRequestHandler) -> None:
+        handler.send_response(302)
+        handler.send_header("Location", address)
+        handler.end_headers()
+
+    return answer
+
+
+def _found_color(service: str, icon_field: str | None = None) -> str | None:
+    icon = find_icon(service, icon_field)
+    return icon.color if icon else None
+
+
+BY_NAME = {
+    "/dashboard/svg/disney-plus.svg": "#000001",
+    "/dashboard/webp/disney-plus.webp": "#000002",
+    "/dashboard/svg/disney.svg": "#000003",
+    "/dashboard/webp/disney.webp": "#000004",
+    "/simple/disneyplus": "#000005",
+    "/simple/disney": "#000006",
+}
+
+
+def test_sources_are_asked_in_order_until_one_has_an_icon(sources: Sources) -> None:
+    for number, (path, color) in reversed(list(enumerate(BY_NAME.items(), start=1))):
+        sources.answers[path] = _answer(_drawing(color))
+        sources.requests.clear()
+
+        assert _found_color("Disney+") == color
+        assert sources.requests == list(BY_NAME)[:number]
+
+
+def test_unknown_name_has_no_icon(sources: Sources) -> None:
+    assert _found_color("Disney+") is None
+    assert sources.requests == list(BY_NAME)
+
+
+@pytest.mark.parametrize(
+    ("service", "path"),
+    [
+        ("Netflix", "/dashboard/svg/netflix.svg"),
+        ("  Denník N ", "/dashboard/svg/dennik-n.svg"),
+        ("Discord Nitro", "/dashboard/svg/discord.svg"),
+        ("Google One", "/dashboard/svg/google.svg"),
+        ("YouTube Premium", "/dashboard/svg/youtube.svg"),
+        ("1Password", "/simple/1password"),
+        ("Nintendo Switch Online", "/simple/nintendoswitch"),
+    ],
+)
+def test_name_is_turned_into_the_file_name_of_a_catalog(sources: Sources, service: str, path: str) -> None:
+    sources.answers[path] = _answer(_drawing("#123456"))
+
+    assert _found_color(service) == "#123456"
+
+
+def test_name_without_latin_letters_asks_nobody(sources: Sources) -> None:
+    assert _found_color("日本") is None
+    assert sources.requests == []
+
+
+def test_icon_field_never_falls_back_to_the_name(sources: Sources) -> None:
+    sources.answers["/dashboard/svg/netflix.svg"] = _answer(_drawing("#c60711"))
+    link = f"{sources.address}/obr%C3%A1zok.svg"
+
+    assert _found_color("Netflix", "voyo.sk") is None
+    assert _found_color("Netflix", link) is None
+    assert sources.requests == ["/website?sz=128&domain=voyo.sk", "/obr%C3%A1zok.svg"]
+
+    sources.answers["/website?sz=128&domain=voyo.sk"] = _answer(_drawing("#000001"))
+    sources.answers["/obr%C3%A1zok.svg"] = _answer(_drawing("#000002"))
+    assert _found_color("Netflix", "voyo.sk") == "#000001"
+    assert _found_color("Netflix", link) == "#000002"
+    assert _found_color("Netflix", f"{sources.address}/obrázok.svg") == "#000002"
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        _answer(_drawing("#ff0000"), "text/html"),
+        _answer(_drawing("#ff0000"), "application/octet-stream"),
+        _answer(_drawing("#ff0000") + b" " * 200_000),
+        _answer(b"not a picture", "image/png"),
+        _redirect("ftp://127.0.0.1/icon.svg"),
+        _redirect("file:///etc/passwd"),
+        _redirect("data:image/svg+xml,x"),
+        lambda handler: handler.send_error(500),
+        lambda handler: handler.close_connection,
+        lambda handler: handler.wfile.write(b"nonsense\r\n\r\n"),
+    ],
+    ids=["page", "file", "too large", "broken", "ftp", "local file", "data", "error", "no answer", "not HTTP"],
+)
+def test_unusable_answer_leads_to_the_next_source(sources: Sources, answer: Answer) -> None:
+    sources.answers["/dashboard/svg/netflix.svg"] = answer
+    sources.answers["/dashboard/webp/netflix.webp"] = _answer(_drawing("#00ff00"))
+
+    assert _found_color("Netflix") == "#00ff00"
+
+
+def test_icon_may_have_the_largest_allowed_size(sources: Sources) -> None:
+    drawing = _drawing("#ff0000")
+    sources.answers["/dashboard/svg/netflix.svg"] = _answer(drawing + b" " * (200_000 - len(drawing)))
+
+    assert _found_color("Netflix") == "#ff0000"
+
+
+def test_redirect_to_a_picture_is_followed(sources: Sources) -> None:
+    sources.answers["/dashboard/svg/netflix.svg"] = _redirect("/moved.svg")
+    sources.answers["/moved.svg"] = _answer(_drawing("#ff0000"))
+
+    assert _found_color("Netflix") == "#ff0000"
+
+
+def test_request_tells_only_what_is_looked_up(sources: Sources) -> None:
+    find_icon("Netflix", None)
+
+    assert sources.headers
+    for headers in sources.headers:
+        assert headers == {
+            "Accept-Encoding": "identity",
+            "Connection": "close",
+            "Host": sources.address.removeprefix("http://"),
+            "User-Agent": "Mozilla/5.0",
+        }
+
+
+def _slowly(data: bytes) -> Answer:
+    def answer(handler: BaseHTTPRequestHandler) -> None:
+        for byte in data:
+            handler.wfile.write(bytes([byte]))
+            time.sleep(0.05)
+
+    return answer
+
+
+def _after(seconds: float, answer: Answer) -> Answer:
+    def wait(handler: BaseHTTPRequestHandler) -> None:
+        time.sleep(seconds)
+        answer(handler)
+
+    return wait
+
+
+HEAD = b"HTTP/1.0 200 OK\r\nContent-Type: image/svg+xml\r\n"
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        lambda handler: time.sleep(2),
+        lambda handler: (handler.wfile.write(HEAD + b"\r\n"), _slowly(b" " * 40)(handler)),
+        lambda handler: (handler.wfile.write(HEAD), _slowly(b"X-Slow: " + b"x" * 40)(handler)),
+        _after(0.2, _redirect("/dashboard/svg/netflix.svg?")),
+        _after(0.2, lambda handler: handler.send_error(404)),
+    ],
+    ids=["silent", "slow content", "slow headers", "slow redirects", "slow sources"],
+)
+def test_lookup_ends_in_time(sources: Sources, monkeypatch: pytest.MonkeyPatch, answer: Answer) -> None:
+    monkeypatch.setattr(icons, "TIME_LIMIT_SECONDS", 0.5)
+    for path in ("svg/netflix.svg", "svg/netflix.svg?", "webp/netflix.webp"):
+        sources.answers[f"/dashboard/{path}"] = answer
+    sources.answers["/simple/netflix"] = _after(0.2, _answer(_drawing("#ff0000")))
+
+    started = time.monotonic()
+    icon = find_icon("Netflix", None)
+    seconds = time.monotonic() - started
+
+    assert icon is None
+    assert seconds < 1
+
+
+def test_lookup_ends_in_time_when_the_name_server_is_silent(sources: Sources, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(icons, "TIME_LIMIT_SECONDS", 0.3)
+    monkeypatch.setattr(socket, "getaddrinfo", lambda *args, **kwargs: time.sleep(2) or [])
+
+    started = time.monotonic()
+    icon = find_icon("Netflix", None)
+
+    assert icon is None
+    assert time.monotonic() - started < 1
+
+
+def test_abandoned_lookup_asks_no_further_source(sources: Sources, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(icons, "TIME_LIMIT_SECONDS", 0.2)
+    sources.answers["/dashboard/svg/netflix.svg"] = _after(0.3, lambda handler: handler.send_error(404))
+
+    assert find_icon("Netflix", None) is None
+    time.sleep(0.3)
+
+    assert sources.requests == ["/dashboard/svg/netflix.svg"]
