@@ -62,6 +62,6 @@ Facts found while planning the overhaul that the code does not make obvious. `CL
 
 ## Noticed, not part of the overhaul
 
-- Two CodeRabbit comments on pull request #1 are still open. Both are minor and about `control-subs`. It does not check that `lsof` exists, and `feed` accepts a page that is not a calendar.
+- One CodeRabbit comment on pull request #1 is still open. `control-subs` does not check that `lsof` exists.
 - `blueprints/calendar.py` compares the token with `!=`. `hmac.compare_digest` avoids leaking timing. The risk is small with a token of 32 characters or more.
 - The page answers with an error 500 when the next charge falls after the year 9999. That needs a subscription that repeats every 8,000 years or so, and the form accepts up to 32,767. A huge ID in the address does the same.

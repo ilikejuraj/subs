@@ -34,17 +34,23 @@ Preconditions:
 - **Cancel with a new cost.** Run:
   - `$S click --role link --name "Verify Radio" --loose --then-text "Edit"`
   - `$S fill --label "Cost in €" --value 11`
+  - `$S select --label "Paid with" --value "mBank MasterCard"`
+  - `$S click --text Essential --within '#subscription-editor'`
   - `$S click --text Cancelled --within '#subscription-editor' --then-text "The details below are locked."`
   - `$S check --css '#billing-details:has([name=category]):not(:has(:is(input, select):enabled))'`: every billing detail is locked.
   - `$S proof edit-cancel`
   - `$S click --css '#save-subscription' --then-text "Verify Radio saved"`
-- **Confirm.** Run `$S sql "SELECT active, end_date, cost, category FROM subscriptions WHERE service = 'Verify Radio'" --save edit-cancel`. `active` is `f`, `cost` is `11.00`, `category` is still `Professional`, and `end_date` is two days after the first charge that follows today, the date that the editor showed. Run `$S feed`: Verify Radio has one event, on that date.
+- **Confirm.** Run `$S sql "SELECT * FROM subscriptions WHERE service = 'Verify Radio'" --save edit-cancel`. `active` is `f`, `cost` is `11.00`, `payment_method` is `mBank MasterCard`, `category` is `Essential`, and `end_date` is two days after the first charge that follows today, the date that the editor showed. Run `$S feed`: Verify Radio has one event, on that date.
 - **Locked while cancelled.** Run:
   - `$S click --role link --name "Verify Radio" --loose --then-text "Edit"`
   - `$S check --css '#billing-details:has([name=category]):not(:has(:is(input, select):enabled))'`: every billing detail is locked.
+  - `$S click --text Active --within '#subscription-editor'`
+  - `$S fill --label "Cost in €" --value 99`
+  - `$S click --text Cancelled --within '#subscription-editor'`
+  - `$S check --label "Cost in €" --value 11.00`: the saved cost is back.
   - `$S fill --label Service --value "Verify Radio 2"`
   - `$S fill --label Icon --value '{fixtures}/icon.svg'`
-  - `$S click --css '#save-subscription' --then-text "Verify Radio 2 saved"`
+  - `$S press Enter --then-text "Verify Radio 2 saved"`: Enter saves, and does not delete.
   - `$S sql "SELECT * FROM subscriptions WHERE service = 'Verify Radio 2'" --save edit-locked`: only the name, `image_url`, `icon` and `icon_color` changed.
 - **Reactivate.** Run:
   - `$S click --role link --name "Verify Radio 2" --loose --then-text "Edit"`
@@ -55,9 +61,10 @@ Preconditions:
   - `$S click --role link --name "Verify Radio 2" --loose --then-text "Edit"`
   - `$S fill --label "Access offset" --value -40`
   - `$S click --text Cancelled --within '#subscription-editor'`
+  - `$S proof edit-ended-date`: `End date` is 40 days before the first charge that follows today.
   - `$S click --css '#save-subscription' --then-text "Verify Radio 2 saved"`
   - `$S check --role heading --name Ended`, `$S rows` and `$S proof edit-ended`: Verify Radio 2 is the only one under `Ended`.
-  - `$S sql "SELECT active, end_date FROM subscriptions WHERE service = 'Verify Radio 2'" --save edit-ended`: `f`, and 40 days before the first charge that follows today.
+  - `$S sql "SELECT active, end_date FROM subscriptions WHERE service = 'Verify Radio 2'" --save edit-ended`: `f`, and the date that the editor showed.
   - `$S feed`: Verify Radio 2 has no event.
   - `$S click --role link --name "Verify Radio 2" --loose --then-text "Edit"`
   - `$S click --text Active --within '#subscription-editor'`
@@ -74,12 +81,11 @@ Preconditions:
   - `$S fill --label Service --value "Verify Radio"`
   - `$S click --text Active --within '#subscription-editor'`
   - `$S click --css '#save-subscription' --then-text "Verify Radio saved"`
-  - `$S sql "SELECT active, end_date, cost, category FROM subscriptions WHERE service = 'Verify Radio'" --save edit-nojs`: `t`, empty, `12.00`, `Professional`.
+  - `$S sql "SELECT active, end_date, cost, category, payment_method FROM subscriptions WHERE service = 'Verify Radio'" --save edit-nojs`: `t`, empty, `12.00`, `Essential`, `mBank MasterCard`.
   - `$S javascript on` and `$S goto /`
 
 ## Gotchas
 
 - Changes made to the billing details just before choosing Cancelled are saved, even though the fields then look disabled. This is intended.
-- Choosing Active and then Cancelled again on a cancelled subscription brings back its saved details.
 - Netflix is ID 1 only in a fresh seeded instance.
 - Without JavaScript, Escape and a click outside do nothing. `Close` and Back work.
