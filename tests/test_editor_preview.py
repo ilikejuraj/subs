@@ -136,9 +136,10 @@ def _icon(note: str, *, found: bool = False, fills_tile: bool = False) -> dict[s
     [
         ("", "Icon found for Denník N.", "No icon found for this name, so it shows letters."),
         ("dennikn.sk", "Using the icon from dennikn.sk.", "That icon did not load, so letters are used."),
+        ("https://dennikn.sk/", "Using the icon from dennikn.sk.", "That icon did not load, so letters are used."),
         ("https://a.sk/n.png", "Using your image link.", "That icon did not load, so letters are used."),
     ],
-    ids=["name", "website", "image link"],
+    ids=["name", "website", "address of a website", "image link"],
 )
 def test_preview_looks_up_the_icon_only_when_asked(
     authenticated_client: FlaskClient, repository: Repository, icon_field: str, found_note: str, missing_note: str

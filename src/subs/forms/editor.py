@@ -12,7 +12,7 @@ from subs.forms.subscription import SubscriptionForm
 from subs.models.enums.billing_period import BillingPeriod
 from subs.models.subscription import Subscription
 from subs.services import icons
-from subs.services.icons import Icon, LogoColors, is_website, logo_colors
+from subs.services.icons import Icon, LogoColors, logo_colors, website
 from subs.services.subscription import Schedule
 
 
@@ -107,8 +107,8 @@ def _preview_icon(form: SubscriptionForm, subscription: Subscription | None, *, 
         return IconPreview("No icon found for this name, so it shows letters.")
     if not icon_field:
         note = f"Icon found for {service}."
-    elif is_website(icon_field):
-        note = f"Using the icon from {icon_field}."
+    elif domain := website(icon_field):
+        note = f"Using the icon from {domain}."
     else:
         note = "Using your image link."
     return IconPreview(note, icon.data_uri, fills_tile=icon_field is not None, colors=logo_colors(icon.color))

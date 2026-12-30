@@ -546,6 +546,14 @@ def test_icon_field_never_falls_back_to_the_name(sources: Sources) -> None:
     assert _found_color("Netflix", f"{sources.address}/obrázok.svg") == "#000002"
 
 
+@pytest.mark.parametrize("icon_field", ["voyo.sk", "voyo.sk/", "https://voyo.sk", "HTTP://voyo.sk/"])
+def test_address_without_a_path_is_a_website(sources: Sources, icon_field: str) -> None:
+    sources.answers["/website?sz=128&domain=voyo.sk"] = _answer(_drawing("#000001"))
+
+    assert _found_color("Netflix", icon_field) == "#000001"
+    assert sources.requests == ["/website?sz=128&domain=voyo.sk"]
+
+
 @pytest.mark.parametrize(
     "answer",
     [

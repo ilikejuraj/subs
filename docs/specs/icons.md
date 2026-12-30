@@ -12,7 +12,7 @@ The first match wins:
 4. The same two sources again without the last word of the name, until one word is left.
 5. One or two letters from the name.
 
-A website in the icon field loads that site's own icon through Google's favicon address.
+A website in the icon field loads that site's own icon through Google's favicon address. An address without a path, such as `https://voyo.sk/`, is a website too, because people copy it from the browser. An address with a path is an image link.
 
 The last words of a name are often a plan. Apple Music Student finds Apple Music, and ChatGPT Go finds ChatGPT. A shorter name can also match a different product of the same brand. The editor shows the icon before you save, so you can enter a website instead.
 
