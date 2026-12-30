@@ -93,6 +93,8 @@ Pushing to `main` deploys to production through `.github/workflows/deploy.yml` (
 
 A release has the same version in `pyproject.toml`, `package.json` and `uv.lock` (run `uv lock`). Its tag, such as `v2.0.0`, belongs on the squash commit on `main`, so create it after the merge.
 
+After a change to the icon lookup, `.github/workflows/refresh-icons.yml` runs `refresh-icons` on production. It starts only by hand. A deploy does not run it, because a catalog that fails for a moment can replace a good icon with the one of a shorter name. Its log is public, so it shows counts and no names.
+
 GitHub sends security alerts for `uv.lock`, but it does not read `bun.lock`. `.github/workflows/audit.yml` runs `bun audit` every week and when `bun.lock` changes. It does not block a merge or a deploy.
 
 Login rate limiting is not in the app; it is a Vercel Firewall rule on `POST /login`, configured in the dashboard.

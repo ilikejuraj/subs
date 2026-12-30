@@ -1,0 +1,44 @@
+name: Refresh icons
+
+# Only by hand, after a change to the lookup. When a catalog does not answer, the lookup can take the icon of a shorter
+# name, so look at the page afterwards.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: refresh-icons
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version-file: .python-version
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+
+      - name: Look up every icon
+        # Everyone can read this log, so it shows only how many icons were found, and no names.
+        run: |
+          uv run --locked --no-dev flask --app app refresh-icons | sed 's/.*: //' | sort | uniq -c
+        # GitHub runs this shell with pipefail, so a failing command is not hidden by the pipe.
+        shell: bash
+        env:
+          APP_ENV: production
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+          # Required by create_app() but not used by the lookup.
+          SECRET_KEY: refresh-only-value-of-at-least-32-characters
+          PASSPHRASE_HASH: unused$unused$unused
+          CALENDAR_FEED_TOKEN: refresh-only-value-of-at-least-32-characters
+          TIMEZONE: Europe/Bratislava
