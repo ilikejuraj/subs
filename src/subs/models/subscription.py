@@ -100,14 +100,26 @@ class Subscription(db.Model):  # ty: ignore[unsupported-base]
         nullable=False,
     )
 
-    # Unused, but the saved links are still needed to find icons and cannot be restored.
+    # Only refresh-icons reads the saved links, and they cannot be restored.
     url: Mapped[str | None] = mapped_column(
         Text,
         nullable=True,
         deferred=True,
     )
 
+    # What the owner typed into the icon field, an image link or a website.
     image_url: Mapped[str | None] = mapped_column(
+        Text,
+        nullable=True,
+    )
+
+    # A copy of the image as a data URI.
+    icon: Mapped[str | None] = mapped_column(
+        Text,
+        nullable=True,
+    )
+
+    icon_color: Mapped[str | None] = mapped_column(
         Text,
         nullable=True,
     )
