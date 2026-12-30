@@ -100,9 +100,11 @@ class Subscription(db.Model):  # ty: ignore[unsupported-base]
         nullable=False,
     )
 
+    # Unused, but the saved links are still needed to find icons and cannot be restored.
     url: Mapped[str | None] = mapped_column(
         Text,
         nullable=True,
+        deferred=True,
     )
 
     image_url: Mapped[str | None] = mapped_column(

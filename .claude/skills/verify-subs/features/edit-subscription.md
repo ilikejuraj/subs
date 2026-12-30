@@ -8,7 +8,7 @@ Choosing a subscription opens it in a dialog with its own address. Cancelling ca
 - `edit-close` closes with Escape, the close button, Cancel, or browser Back.
 - `edit-save` stores changes.
 - `edit-cancel` sets the end date to the end of the paid period.
-- `edit-locked` allows only the service name and URLs to change while cancelled.
+- `edit-locked` allows only the service name and image URL to change while cancelled.
 - `edit-reactivate` clears the end date.
 
 ## How to get to it (user POV)
