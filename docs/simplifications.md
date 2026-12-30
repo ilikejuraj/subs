@@ -24,7 +24,7 @@ Do 9 in its own pull request. The others fit in one or two.
 
 ## The service link
 
-You do not use it, so it goes. It appears in the form, the editor values, `create_subscription`, `update_subscription`, the calendar event, two places in the dashboard template, and the tests. This is a behavior change. The database column stays until the icon command has used the old links.
+You do not use it, so it goes. It appears in the form, the editor values, `create_subscription`, `update_subscription`, the calendar event, two places in the dashboard template, and the tests. This is a behavior change. PR 7 drops the database column, after the icon command has used the old links.
 
 ## Comes free with the new UI
 

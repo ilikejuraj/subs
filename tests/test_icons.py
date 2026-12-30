@@ -549,22 +549,14 @@ def test_refresh_icons_stores_what_it_finds(app: Flask, repository: Repository) 
     repository.rows += [
         make_subscription(id=1, service="Netflix", image_url=None),
         make_subscription(id=2, service="Radio", image_url=link, icon="data:old", icon_color="#ff0000"),
-        make_subscription(id=3, service="Voyo", image_url=None, url="https://www.voyo.sk/account?id=5"),
     ]
 
-    lines = _refresh(
-        app, repository, {("Netflix", None): "#000001", ("Radio", link): "#000002", ("Voyo", "voyo.sk"): "#000003"}
-    )
+    lines = _refresh(app, repository, {("Netflix", None): "#000001", ("Radio", link): "#000002"})
 
-    assert lines == [
-        "Netflix: icon found",
-        "Radio: icon found",
-        "Voyo: icon found on the website of its old link, now in the icon field",
-    ]
+    assert lines == ["Netflix: icon found", "Radio: icon found"]
     assert [(row.image_url, row.icon, row.icon_color) for row in repository.rows] == [
         (None, "data:#000001", "#000001"),
         (link, "data:#000002", "#000002"),
-        ("voyo.sk", "data:#000003", "#000003"),
     ]
 
 
@@ -573,25 +565,17 @@ def test_refresh_icons_changes_nothing_when_lookups_fail(app: Flask, repository:
         make_subscription(id=1, service="Stored by name", image_url=None, icon="data:old", icon_color="#ff0000"),
         make_subscription(id=2, service="Stored link", icon="data:old", icon_color="#ff0000"),
         make_subscription(id=3, service="Broken link"),
-        make_subscription(id=4, service="Old website fails", image_url=None),
-        make_subscription(id=5, service="No old link", image_url=None, url=None),
-        make_subscription(id=6, service="Not a website", image_url=None, url="http://localhost:5000/"),
+        make_subscription(id=4, service="Unknown name", image_url=None),
     ]
     before = [dict(vars(row)) for row in repository.rows]
 
-    # The website of an old link has an icon, but only a service without an icon and an icon field needs it.
-    website_icons: dict[tuple[str, str | None], str] = {
-        (name, "netflix.com"): "#000001" for name in ("Stored by name", "Stored link", "Broken link")
-    }
-    lines = _refresh(app, repository, website_icons)
+    lines = _refresh(app, repository, {})
 
     assert lines == [
         "Stored by name: nothing found, kept its icon",
         "Stored link: nothing found, kept its icon",
         "Broken link: nothing found, shows letters",
-        "Old website fails: nothing found, shows letters",
-        "No old link: nothing found, shows letters",
-        "Not a website: nothing found, shows letters",
+        "Unknown name: nothing found, shows letters",
     ]
     assert [vars(row) for row in repository.rows] == before
 

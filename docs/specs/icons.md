@@ -126,5 +126,3 @@ The editor asks `GET /subscriptions/preview`, which [frontend.md](frontend.md#th
 ## Existing subscriptions
 
 Add a `flask --app app refresh-icons` command that runs the lookup for every row. Run it once after the release. Do not do network requests in a migration.
-
-For a service that the name does not find, the command uses the domain of its old service link, and writes that domain into the icon field. This is the last use of the old links, so it must run before the `url` column is dropped.

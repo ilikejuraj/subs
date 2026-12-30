@@ -8,6 +8,7 @@ from factories import make_subscription
 from flask import Flask
 from flask.testing import FlaskClient
 from html_page import Element, read_page
+from itsdangerous import TimestampSigner
 from werkzeug.test import TestResponse
 
 from subs.models.enums.billing_period import BillingPeriod
@@ -130,8 +131,12 @@ def test_owner_receives_the_same_private_values(
     assert [value for value in expected if value not in sent] == []
 
 
-def test_guest_page_does_not_depend_on_private_values(app: Flask, filled: Repository) -> None:
+def test_guest_page_does_not_depend_on_private_values(
+    app: Flask, filled: Repository, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The whole percents, the order by cost, and the next dates stay the same. Everything else is different."""
+    now = TimestampSigner("key").get_timestamp()
+    monkeypatch.setattr(TimestampSigner, "get_timestamp", lambda _self: now)  # cookies contain the second
     before = [_sent(response) for response in _answers_to_a_guest(app.test_client())]
 
     for row, cost, start_date in zip(
@@ -143,7 +148,6 @@ def test_guest_page_does_not_depend_on_private_values(app: Flask, filled: Reposi
         row.cost = Decimal(cost)
         row.start_date = start_date
         row.payment_method = PaymentMethod.MBANK_VISA if row.id != 2 else PaymentMethod.MBANK_MASTERCARD
-        row.url = "https://other.example.org"
         row.image_url = row.image_url and "https://other.example.org/icon.png"
 
     assert [_sent(response) for response in _answers_to_a_guest(app.test_client())] == before

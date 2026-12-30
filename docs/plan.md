@@ -2,7 +2,7 @@
 
 Status: ready. All decisions are settled in [decisions.md](decisions.md). [handoff.md](handoff.md) says how to run this plan.
 
-PR 0 to PR 8, plus a small PR 4b, one at a time, in this order. The next one starts only after the previous one is reviewed, merged, and deployed. Each one leaves production working.
+PR 0 to PR 8, plus the small PRs 4b, 7b and 7c, one at a time, in this order. The next one starts only after the previous one is reviewed, merged, and deployed. Each one leaves production working.
 
 | PR | Change | What the owner does |
 | --- | --- | --- |
@@ -15,6 +15,8 @@ PR 0 to PR 8, plus a small PR 4b, one at a time, in this order. The next one sta
 | 5 `icons` | Find and store service icons, and color the header | Runs `refresh-icons` in production after the deploy |
 | 6 `guest` | Open the dashboard to guests, move login to the navbar | Checks what guests see after the deploy |
 | 7 `drop-link` | Delete the `url` column | **Approves it before the merge, because it deletes the saved links for good** |
+| 7b `own-lookups` | Only the app's own page can start an icon lookup | Nothing |
+| 7c `small-icons` | Store smaller copies of large icons | Runs `refresh-icons` once more after the deploy |
 | 8 `close` | Corrections from the last pass over `verify-subs`, and the last open boxes | Nothing |
 
 The agent in charge merges each pull request by itself when it passes every step in [handoff.md](handoff.md). PR 7 is the only one that waits for the owner.
@@ -34,8 +36,10 @@ Every PR must pass the `check` job. The boxes below come on top of it. Tick a bo
 | 4 | Merged | [#12](https://github.com/ilikejuraj/subs/pull/12) |
 | 4b | Merged | [#13](https://github.com/ilikejuraj/subs/pull/13) |
 | 5 | Merged | [#14](https://github.com/ilikejuraj/subs/pull/14) |
-| 6 | In review | [#15](https://github.com/ilikejuraj/subs/pull/15) |
-| 7 | Not started | |
+| 6 | Merged | [#15](https://github.com/ilikejuraj/subs/pull/15) |
+| 7 | In review | [#16](https://github.com/ilikejuraj/subs/pull/16) |
+| 7b | Not started | |
+| 7c | Not started | |
 | 8 | Not started | |
 
 ## PR 0: docs
@@ -157,21 +161,43 @@ Files: `src/subs/__init__.py`, `dashboard_page.py`, `blueprints/auth.py`, the te
 - [x] **Live.** As a guest, save the full HTML and every response. Search them for each seeded cost, payment method, and the token. Nothing matches.
 - [x] **Live.** Rows do not react to a guest's pointer or tap. The page looks finished without amounts.
 - [x] **Live.** Log in with a wrong and a right passphrase, then log out and press Back. No amount appears. Repeat it in Playwright's WebKit.
-- [ ] **Live, by the owner, after the deploy.** Check what guests see, and repeat the logout test in Safari.
-- [ ] **Live, in production.** Confirm that the Vercel Firewall still limits `POST /login`.
+- [x] **Live, by the owner, after the deploy.** Check what guests see, and repeat the logout test in Safari.
+- [x] **Live, in production.** Confirm that the Vercel Firewall still limits `POST /login`.
 - [x] **Perf.** The guest page is not slower than the owner page.
 
 ## PR 7: drop-link
 
 Files: a new migration, `models/subscription.py`, `services/icons.py`, `tests/`, `.claude/skills/verify-subs/`.
 
-- [ ] Remove the part of `refresh-icons` that reads the old links, and remove `url` from `seed.sql`.
-- [ ] Before the merge, the owner confirms that `refresh-icons` ran in production and that the icons look right. The old links cannot be restored after this.
-- [ ] Remove `url` from the model and drop the column.
-- [ ] **Unit.** `flask db check` finds no difference.
-- [ ] **Live.** In a disposable database, migrate to the revision before this one, insert a subscription with a link, and then upgrade. The subscription is still there and the dashboard loads.
-- [ ] **Perf.** No measurement. The query already skips the column.
+- [x] Remove the part of `refresh-icons` that reads the old links, and remove `url` from `seed.sql`.
+- [x] Before the merge, the owner confirms that `refresh-icons` ran in production and that the icons look right. The old links cannot be restored after this.
+- [x] Remove `url` from the model and drop the column.
+- [x] **Unit.** `flask db check` finds no difference.
+- [x] **Live.** In a disposable database, migrate to the revision before this one, insert a subscription with a link, and then upgrade. The subscription is still there and the dashboard loads.
+- [x] **Perf.** No measurement. The query already skips the column.
 - [ ] Do not add a subscription during this deploy. It would fail until the new code is live.
+
+## PR 7b: own-lookups
+
+From CodeRabbit's security findings on PR 5, which were read only after the merge. [icons.md](specs/icons.md) says that only the owner can start a lookup. The preview should make sure of that.
+
+Files: `src/subs/blueprints/subscriptions.py`, `tests/`, `CLAUDE.md`, `docs/specs/icons.md`.
+
+- [ ] Look up an icon only when the request comes from a page of the app.
+- [ ] **Unit.** A request from another site starts no lookup. The editor's own request still does.
+- [ ] **Live.** The same in Chromium and WebKit. The editor still shows the icon while you type.
+
+## PR 7c: small-icons
+
+The live page is about 570 KB, compressed, and nearly all of that is icons. Two of them make up more than half.
+
+Files: `src/subs/services/icons.py`, `tests/`, `docs/specs/icons.md`, `.claude/skills/verify-subs/`.
+
+- [ ] Store a smaller copy of a large icon. The color of the logo stays the same.
+- [ ] **Unit.** A large picture gets smaller, a small one stays as it is, and transparency survives.
+- [ ] **Live.** The icons look the same on an iPhone screen, in light and dark mode.
+- [ ] **Perf.** Measure the size of the page before and after with the same icons.
+- [ ] After the deploy, the owner runs `refresh-icons` once more, from an up-to-date `main`. Code from before PR 7 stops at the first service that it finds nothing for.
 
 ## PR 8: close
 

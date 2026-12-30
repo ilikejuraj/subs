@@ -98,7 +98,6 @@ def test_create_saves_normalized_values(authenticated_client: FlaskClient, repos
         "category": Category.PROFESSIONAL,
         "billing_date_offset": -5,
         "cost": Decimal(0),
-        "url": None,
         "image_url": None,
     }
     assert {name: getattr(saved, name) for name in expected} == expected
@@ -316,26 +315,25 @@ def test_cancelled_edit_preserves_protected_values(
 
 
 @pytest.mark.parametrize("active", [True, False], ids=["active", "cancelled"])
-def test_posted_link_is_ignored_and_saved_link_is_kept(
-    authenticated_client: FlaskClient, repository: Repository, active: bool
-) -> None:
-    link = "https://saved.example.com/account"
-    saved = make_subscription(url=link, active=active, end_date=None if active else date(2026, 3, 2))
+def test_posted_link_is_ignored(authenticated_client: FlaskClient, repository: Repository, active: bool) -> None:
+    link = "https://posted.example.com/account"
+    saved = make_subscription(active=active, end_date=None if active else date(2026, 3, 2))
     repository.rows.append(saved)
+    before = dict(vars(saved))
 
     response = authenticated_client.post(
         "/subscriptions/1",
         data=_form_data(
             service="Renamed",
             image_url="https://changed.example.com/logo.png",
-            url="https://changed.example.com",
+            url=link,
             active="true" if active else "false",
         ),
     )
 
     assert response.status_code == 302
-    assert (saved.service, saved.image_url) == ("Renamed", "https://changed.example.com/logo.png")
-    assert saved.url == link
+    changes = {"service": "Renamed", "image_url": "https://changed.example.com/logo.png"}
+    assert vars(saved) == before | changes
     repository.commit.assert_called_once_with()
     assert link not in authenticated_client.get("/subscriptions/1").get_data(as_text=True)
 
