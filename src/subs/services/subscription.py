@@ -90,7 +90,7 @@ def update_subscription(
     image_url: str | None,
     as_of: date | None = None,
 ) -> Subscription:
-    subscription = _get_subscription(subscription_id)
+    subscription = require_subscription(subscription_id)
     _ensure_service_is_unique(service, subscription_id)
 
     if subscription.active or active:
@@ -118,7 +118,7 @@ def update_subscription(
 
 
 def delete_subscription(subscription_id: int) -> Subscription:
-    subscription = _get_subscription(subscription_id)
+    subscription = require_subscription(subscription_id)
     subscription_repository.delete_subscription(subscription)
 
     _commit()
@@ -253,7 +253,7 @@ def _renewal_at(
     return start_date + delta
 
 
-def _get_subscription(subscription_id: int) -> Subscription:
+def require_subscription(subscription_id: int) -> Subscription:
     subscription = subscription_repository.get_subscription_by_id(subscription_id)
     if subscription is None:
         raise SubscriptionNotFoundError(subscription_id)

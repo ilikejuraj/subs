@@ -16,10 +16,17 @@ from subs.services.subscription import (
     create_subscription,
     delete_subscription,
     local_today,
+    require_subscription,
     update_subscription,
 )
 
 bp = Blueprint("subscriptions", __name__)
+
+
+@bp.errorhandler(SubscriptionNotFoundError)
+def handle_missing_subscription(_error: SubscriptionNotFoundError) -> Response:
+    flash("That subscription could not be found.", "error")
+    return redirect(url_for("subscriptions.index"))
 
 
 @bp.get("/")
@@ -47,12 +54,8 @@ def add_subscription() -> Response | tuple[str, int]:
 
 
 @bp.get("/subscriptions/<int:subscription_id>")
-def get_subscription(subscription_id: int) -> Response | str:
-    subscription = subscription_repository.get_subscription_by_id(subscription_id)
-    if subscription is None:
-        flash("That subscription could not be found.", "error")
-        return redirect(url_for("subscriptions.index"))
-
+def get_subscription(subscription_id: int) -> str:
+    subscription = require_subscription(subscription_id)
     return _render_dashboard(
         form=UpdateSubscriptionForm(formdata=None, obj=subscription),
         editor_mode="edit",
@@ -62,11 +65,7 @@ def get_subscription(subscription_id: int) -> Response | str:
 
 @bp.post("/subscriptions/<int:subscription_id>/update")
 def update_subscription_route(subscription_id: int) -> Response | tuple[str, int]:
-    subscription = subscription_repository.get_subscription_by_id(subscription_id)
-    if subscription is None:
-        flash("That subscription could not be found.", "error")
-        return redirect(url_for("subscriptions.index"))
-
+    subscription = require_subscription(subscription_id)
     formdata = request.form.copy()
     if not subscription.active and formdata.get("active") == "false":
         saved_values = editor_values(subscription)
@@ -83,9 +82,6 @@ def update_subscription_route(subscription_id: int) -> Response | tuple[str, int
         except DuplicateSubscriptionError:
             _append_field_error(form, "service", "A subscription with this service already exists.")
             flash("That service is already in your subscriptions.", "error")
-        except SubscriptionNotFoundError:
-            flash("That subscription could not be found.", "error")
-            return redirect(url_for("subscriptions.index"))
         except SubscriptionValidationError as error:
             _apply_service_errors(form, error)
             flash("The subscription could not be updated.", "error")
@@ -105,13 +101,8 @@ def update_subscription_route(subscription_id: int) -> Response | tuple[str, int
 
 @bp.post("/subscriptions/<int:subscription_id>/remove")
 def remove_subscription(subscription_id: int) -> Response:
-    try:
-        deleted = delete_subscription(subscription_id)
-    except SubscriptionNotFoundError:
-        flash("That subscription could not be found.", "error")
-    else:
-        flash(f"{deleted.service} was permanently deleted.", "success")
-
+    deleted = delete_subscription(subscription_id)
+    flash(f"{deleted.service} was permanently deleted.", "success")
     return redirect(url_for("subscriptions.index"))
 
 
