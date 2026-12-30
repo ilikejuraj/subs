@@ -1,0 +1,167 @@
+"""Finds the icon of a service and the color of its logo."""
+
+import base64
+import io
+import math
+from collections import Counter, defaultdict
+from dataclasses import dataclass
+from typing import cast
+from xml.etree import ElementTree
+
+import resvg_py
+from PIL import Image
+
+type Rgb = tuple[int, int, int]
+
+_SVG = "image/svg+xml"
+_SVG_ROOT = "{http://www.w3.org/2000/svg}svg"
+_SVG_REFERENCES = ("href", "{http://www.w3.org/1999/xlink}href")
+_BITMAP_FORMATS = ("PNG", "WEBP", "ICO", "JPEG", "GIF", "BMP", "AVIF")
+_DRAWN_SIZE = 256
+# Pillow refuses to open a picture with more than twice as many pixels, also inside an ICO file.
+Image.MAX_IMAGE_PIXELS = 8_000_000
+_BROKEN_PICTURE_ERRORS = (OSError, RuntimeError, SyntaxError, ValueError, Image.DecompressionBombError)
+
+_BLACK: Rgb = (0, 0, 0)
+_HUE_STEP = 15
+_HUE_STEPS = 360 // _HUE_STEP
+
+
+@dataclass(frozen=True)
+class Icon:
+    data_uri: str
+    color: str
+
+
+@dataclass(frozen=True)
+class _Shade:
+    """A color in OKLab, where equal distances look equally different."""
+
+    lightness: float
+    a: float
+    b: float
+
+    @property
+    def vividness(self) -> float:
+        return math.hypot(self.a, self.b)
+
+    @property
+    def hue_step(self) -> int:
+        return int(math.degrees(math.atan2(self.b, self.a)) % 360 // _HUE_STEP) % _HUE_STEPS
+
+
+def read_icon(media_type: str, data: bytes) -> Icon | None:
+    """None when the picture cannot be drawn, whatever is wrong with it."""
+    try:
+        picture = _open_bitmap(_draw_svg(data) if media_type == _SVG else data)
+        if media_type != _SVG:
+            media_type = Image.MIME[cast(str, picture.format)]
+        color = _logo_color(picture)
+    except _BROKEN_PICTURE_ERRORS:
+        return None
+    return Icon(data_uri=f"data:{media_type};base64,{base64.b64encode(data).decode()}", color=color)
+
+
+def _open_bitmap(data: bytes) -> Image.Image:
+    return Image.open(io.BytesIO(data), formats=_BITMAP_FORMATS)
+
+
+def _draw_svg(data: bytes) -> bytes:
+    root = ElementTree.fromstring(data)
+    if root.tag != _SVG_ROOT:
+        raise ValueError("Browsers do not draw this file")
+    for element in root.iter():
+        for name in _SVG_REFERENCES:
+            address = element.get(name, "#")
+            if address.startswith("data:"):
+                _open_bitmap(base64.b64decode(address.partition(",")[2]))  # refuses too many pixels
+            elif not address.startswith("#"):
+                del element.attrib[name]  # resvg would read the file from the server's disk
+    return resvg_py.svg_to_bytes(
+        svg_string=ElementTree.tostring(root, encoding="unicode"),
+        width=_DRAWN_SIZE,
+        height=_DRAWN_SIZE,
+        skip_system_fonts=True,
+    )
+
+
+def _logo_color(picture: Image.Image) -> str:
+    """The average of the logo's main color family. docs/specs/icons.md explains the rule."""
+    areas = _areas(picture)
+    shades = {color: _to_shade(color) for color in areas}
+    tinted = {color: area for color, area in areas.items() if shades[color].vividness >= 0.05}
+    if sum(tinted.values()) < 0.12 * sum(areas.values()) or not areas:
+        return _hex(max(areas, key=areas.__getitem__, default=_BLACK))
+
+    weights: defaultdict[int, float] = defaultdict(float)
+    for color, area in tinted.items():
+        for neighbor in (-1, 0, 1):
+            weights[(shades[color].hue_step + neighbor) % _HUE_STEPS] += area * shades[color].vividness
+    main_step = max(weights, key=weights.__getitem__)
+    family = {
+        color: area
+        for color, area in tinted.items()
+        if (shades[color].hue_step - main_step) % _HUE_STEPS in {_HUE_STEPS - 1, 0, 1}
+    }
+
+    family_area = sum(family.values())
+    largest = max(family, key=family.__getitem__)
+    if family[largest] >= 0.9 * family_area:
+        return _hex(largest)
+    return _hex(
+        _to_rgb(
+            _Shade(
+                lightness=sum(shades[color].lightness * area for color, area in family.items()) / family_area,
+                a=sum(shades[color].a * area for color, area in family.items()) / family_area,
+                b=sum(shades[color].b * area for color, area in family.items()) / family_area,
+            )
+        )
+    )
+
+
+def _areas(picture: Image.Image) -> Counter[Rgb]:
+    """How many pixels have each color, without the transparent and the near-white ones."""
+    picture.thumbnail((_DRAWN_SIZE, _DRAWN_SIZE), Image.Resampling.NEAREST)  # keeps the exact colors
+    pixels = picture.convert("RGBA").getcolors(_DRAWN_SIZE * _DRAWN_SIZE)
+    areas: Counter[Rgb] = Counter()
+    for area, (red, green, blue, alpha) in cast(list[tuple[int, tuple[int, int, int, int]]], pixels):
+        if alpha > 250 and min(red, green, blue) < 240:
+            areas[red, green, blue] += area
+    return areas
+
+
+def _to_shade(color: Rgb) -> _Shade:
+    red, green, blue = (_to_linear(channel) for channel in color)
+    long = math.cbrt(0.4122214708 * red + 0.5363325363 * green + 0.0514459929 * blue)
+    medium = math.cbrt(0.2119034982 * red + 0.6806995451 * green + 0.1073969566 * blue)
+    short = math.cbrt(0.0883024619 * red + 0.2817188376 * green + 0.6299787005 * blue)
+    return _Shade(
+        lightness=0.2104542553 * long + 0.793617785 * medium - 0.0040720468 * short,
+        a=1.9779984951 * long - 2.428592205 * medium + 0.4505937099 * short,
+        b=0.0259040371 * long + 0.7827717662 * medium - 0.808675766 * short,
+    )
+
+
+def _to_rgb(shade: _Shade) -> Rgb:
+    long = (shade.lightness + 0.3963377774 * shade.a + 0.2158037573 * shade.b) ** 3
+    medium = (shade.lightness - 0.1055613458 * shade.a - 0.0638541728 * shade.b) ** 3
+    short = (shade.lightness - 0.0894841775 * shade.a - 1.291485548 * shade.b) ** 3
+    return (
+        _from_linear(4.0767416621 * long - 3.3077115913 * medium + 0.2309699292 * short),
+        _from_linear(-1.2684380046 * long + 2.6097574011 * medium - 0.3413193965 * short),
+        _from_linear(-0.0041960863 * long - 0.7034186147 * medium + 1.707614701 * short),
+    )
+
+
+def _to_linear(channel: int) -> float:
+    value = channel / 255
+    return value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4
+
+
+def _from_linear(value: float) -> int:
+    value = min(1, max(0, value))
+    return round(255 * (12.92 * value if value <= 0.0031308 else 1.055 * value ** (1 / 2.4) - 0.055))
+
+
+def _hex(color: Rgb) -> str:
+    return "#{:02x}{:02x}{:02x}".format(*color)
