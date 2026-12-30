@@ -2,6 +2,8 @@
 reviews:
   auto_review:
     ignore_usernames: ["dependabot[bot]"]
+  path_filters:
+    - "!docs/prototypes/**"
   path_instructions:
     - path: migrations/versions/**
       instructions: >-
