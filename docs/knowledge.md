@@ -1,6 +1,6 @@
 # Things to know before changing Subs
 
-Facts found while planning the overhaul that the code does not make obvious. `CLAUDE.md` covers the architecture.
+Facts found while planning the overhaul that the code does not make obvious. `AGENTS.md` covers the architecture.
 
 ## Constraints from outside the code
 

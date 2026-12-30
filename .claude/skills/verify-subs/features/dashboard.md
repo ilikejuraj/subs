@@ -4,7 +4,7 @@ The one page shows the next charge in its header, every subscription with its ne
 
 ## Sub-features
 
-- `page-next` shows the day of the next charge and what is charged on it.
+- `page-next` shows the day of the next charge, and what is charged on it with the color of its category.
 - `page-groups` lists the other subscriptions by date, with an access note. The cancelled ones are gray, but their category keeps its color.
 - `page-sort` sorts by date, cost per month, or name.
 - `page-totals` shows spending for active subscriptions only.
@@ -23,6 +23,7 @@ Preconditions:
 - Logged in, with unmodified seed data.
 
 - **Next charge.** Run `$S rows`. The first line is the page heading. It names the next charge day as `Today`, `Tomorrow`, or `In 5 days`, and as a date, such as `Thursday 31 December`. Compare the two. The lines up to the next heading are the subscriptions charged on that day. With the seed it is the nearest of Netflix (the last day of the month), Course Platform (every 14 days from 5 January 2026) and Cloud Storage (15 March), and every one of them that falls on that day.
+- **Category in the header.** Run `$S check --css 'header.today .category:has(.mark[data-category])'`: the next charge has the color of its category, like the rows in the list.
 - **Groups.** The headings in `$S rows` are, in this order and only when they have rows, `Later this week`, the rest of the month such as `Later in June`, `Later` and `Ended`. `Later this week` also shows the sum of its active subscriptions. It is `This week`, without a sum, when only cancelled subscriptions end this week and the next charge is later. If this week's Sunday is the last day of the month or later, the second heading is the next month, such as `July`. `Ended` needs the [edit recipe](./edit-subscription.md). Cloud Storage says `Access renews 18 Mar`, three days after its billing date. Print Magazine says `Entertainment, ends`, and its date is 20 days after launch.
 - **Sort by cost.** Run `$S click --role link --name Cost`, then `$S rows`. It ends `at: /?sort=cost`. Under `Cost per month`: Course Platform 21.67€, Netflix 12.90€, Cloud Storage 10.00€. Under `Cancelled`: Print Magazine. Run `$S check --text "10.00€ every 2 weeks"`: the real price is beside the monthly cost. Run `$S check --css '.sort [aria-current] span:text-is("Cost")'`: the order is marked.
 - **Sort by name.** Run `$S click --role link --name Name`, then `$S rows`. Under `Active`: Cloud Storage, Course Platform, Netflix. Under `Cancelled`: Print Magazine.

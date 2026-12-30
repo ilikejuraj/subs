@@ -63,7 +63,7 @@ The date logic must stay in Python. The prototype's JavaScript copy of it exists
 
 ## Rules
 
-- No logo and no branding for Subs.
+- No logo and no branding for Subs on the page. The browser shows a white S on a black tile, as [decisions.md](../decisions.md) says.
 - The icon sits on a light tile in both themes.
 - The guest page must look finished. No blanks, dots, or blurred numbers where amounts would be.
 - When a subscription is cancelled, the editor says how to unlock the locked fields.
@@ -72,6 +72,8 @@ The date logic must stay in Python. The prototype's JavaScript copy of it exists
 ## How the design was chosen
 
 This part is history. Do not build from it.
+
+Four designs were compared, and A won. A2 is its second version, after your feedback. The prototypes of the others are only in the Git history, last in commit `5bf9200`.
 
 You asked for iPhone first. A answers "what do I pay next, and how much" on the first phone screen, in date order, with seven full rows. It uses the system font, so nothing is downloaded. It is also the least work to build.
 
@@ -93,34 +95,6 @@ C was the runner-up, and the best of the four on iPad and MacBook.
 
 A, B, and D have no filter for active and cancelled subscriptions, because they always show cancelled ones in a separate place. C has the filter.
 
-### Screenshots of the four designs
-
-Each image shows owner, guest, editor, cancelled editor, add, and login. Light is on top and dark is below.
-
-#### A, Agenda
-
-![Agenda on iPhone](../prototypes/a-agenda/iphone.webp)
-![Agenda on iPad](../prototypes/a-agenda/ipad.webp)
-![Agenda on MacBook](../prototypes/a-agenda/macbook.webp)
-
-#### B, Proportions
-
-![Proportions on iPhone](../prototypes/b-proportions/iphone.webp)
-![Proportions on iPad](../prototypes/b-proportions/ipad.webp)
-![Proportions on MacBook](../prototypes/b-proportions/macbook.webp)
-
-#### C, Calendar
-
-![Calendar on iPhone](../prototypes/c-calendar/iphone.webp)
-![Calendar on iPad](../prototypes/c-calendar/ipad.webp)
-![Calendar on MacBook](../prototypes/c-calendar/macbook.webp)
-
-#### D, Shelf
-
-![Shelf on iPhone](../prototypes/d-shelf/iphone.webp)
-![Shelf on iPad](../prototypes/d-shelf/ipad.webp)
-![Shelf on MacBook](../prototypes/d-shelf/macbook.webp)
-
 ### What was checked
 
 One script ran the same checks on all four, and all four pass:
@@ -132,5 +106,3 @@ One script ran the same checks on all four, and all four pass:
 - No amount, payment method, or calendar token in the guest page. The fake data file contains them, because a prototype has no server.
 
 Not checked: Safari, a real iPhone, and VoiceOver.
-
-Each design's palette, type, and rejected ideas are in its `notes.md`, next to the prototype.

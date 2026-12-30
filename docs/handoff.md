@@ -10,7 +10,7 @@ The build is done when every pull request in the plan is merged and deployed, ev
 
 ## Read first
 
-1. `CLAUDE.md` in the repository root, for the architecture and the commands.
+1. `AGENTS.md` in the repository root, for the architecture and the commands.
 2. [decisions.md](decisions.md). It is settled. Do not reopen a decision. If the code proves one wrong, stop and ask the owner.
 3. [plan.md](plan.md), all of it.
 4. [knowledge.md](knowledge.md). Every line there is a mistake somebody could make.
@@ -193,7 +193,3 @@ Then read the progress table in `plan.md`. Then run `gh pr list` and `gh run lis
 Keep nothing important only in the chat. Decisions go into `docs/`, results go into the pull request, and work goes into commits. Do not wait for the owner to compact the chat or to start a new one. Compacting happens by itself, and you go on.
 
 Keep the chat small, so that it happens rarely. Let agents do the long reading and return short results, and do not print long files or logs. After each deploy, read this file and the progress table again before you start the next pull request, even if no summary happened.
-
-## Tools from the planning
-
-The scripts that checked the prototype are in `tmp/design/shared/`. Git ignores that folder, so it exists only in the owner's main checkout. `state_check.py` tests hover, press, and focus. `check.py` tests overflow, tap targets, and accessibility. They are written for the prototype, so adapt them for the real page or write new ones.
