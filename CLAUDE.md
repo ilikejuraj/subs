@@ -55,6 +55,7 @@ Normalized monthly/yearly costs are exact `Fraction`s; rounding happens only on 
 `services/icons.py` finds icons and reads the color of a logo. `docs/specs/icons.md` has the rules. `image_url` is the icon field, an image link or a website. `icon` is the stored copy as a data URI, and `icon_color` is the color of its logo.
 
 - A save looks the icon up only when the name or the icon field changed. `find_icon` returns `None` for every failure and never takes longer than 3 seconds, so it cannot block a save.
+- The lookup drops the last words of a name one by one, so a plan in the name does not matter. It asks both catalogs for the longer name first, because a shorter one can be another product.
 - Pages load icons only from the database. Never put an outside address into an `src`.
 - `logo_colors` calculates all colors around a logo. Templates and `editor.ts` only copy its `data-logo` and `style`.
 - Flashed messages are in the session cookie, which browsers limit to 4 KB. `notify` in `dashboard_page.py` flashes the subscription's ID and colors, and the page adds the icon.
@@ -68,7 +69,7 @@ Normalized monthly/yearly costs are exact `Fraction`s; rounding happens only on 
 - `assets/login.ts` opens the login form in place, because an iPhone shows the keyboard only when the focus follows a tap. It gets a new CSRF token before it sends the form, because the tab can be older than its token.
 - `assets/main.ts` calls `history.replaceState` on every page, so that Back does not send a rejected form again after a logout. `POST /login` answers a wrong passphrase with a redirect for the same reason. `docs/knowledge.md` says what each browser does.
 - The scripts find elements by `data-*` attributes and ids in the templates. TypeScript is strict, without casts.
-- `assets/app.css` is plain CSS. One rule near its end gives every control its hover, pressed and focus look from `--base` and `--tint`. The header, the editor and notifications take their colors from `--day` and its three companions, which come from the logo through `[data-logo]`.
+- `assets/app.css` is plain CSS. One rule near its end gives every control its hover, pressed and focus look from `--base` and `--tint`. The header, the editor and notifications take their colors from `--day` and its three companions, which come from the logo through `[data-logo]`. The header is `position: sticky` only so that Safari colors the browser's top area. `docs/knowledge.md` explains it.
 - `assets.py` picks asset URLs by `APP_ENV`: the Vite dev server in development, none in test, and fixed `/assets/main.js` and `/assets/main.css` in production. Vite is configured to emit those unhashed names, and there is no manifest. Flask has no static folder; Vercel serves `public/`.
 
 ## Tests
@@ -82,13 +83,15 @@ Tests do not need a database. The `repository` fixture in `tests/conftest.py` mo
 
 ## Migrations
 
-Enums are native PostgreSQL types storing the enum *values*. Changing a member needs a hand-written `ALTER TYPE` migration, as in `e83b9a025f14`. Each `Category` value also has its colors in a `[data-category="…"]` rule in `assets/app.css`.
+Enums are native PostgreSQL types storing the enum *values*. Changing a member needs a hand-written `ALTER TYPE` migration, as in `e83b9a025f14`. Each `Category` value also has its colors in a `[data-category="…"]` rule in `assets/app.css`. A new one also needs a higher `--count` and one more `--index` rule there, because the highlight in the editor moves by the position of the choice.
 
 ## Deployment
 
 Pushing to `main` deploys to production through `.github/workflows/deploy.yml` (Vercel's own Git deployments are disabled). It runs `ci.yml` first, the same checks pull requests get: lint, format, types in Python and TypeScript, tests, migrations against an empty database, model drift (`flask db check`) and the frontend build. After the build it applies pending migrations to production (`PRODUCTION_DATABASE_URL` secret), then deploys. The old code keeps running against the new schema until the deploy finishes, and stays if it fails, so migrations must be backward compatible: remove or rename a column only after a release that no longer uses it.
 
 `main` only accepts squash-merged pull requests with a passing `check` job.
+
+A release has the same version in `pyproject.toml`, `package.json` and `uv.lock` (run `uv lock`). Its tag, such as `v2.0.0`, belongs on the squash commit on `main`, so create it after the merge.
 
 GitHub sends security alerts for `uv.lock`, but it does not read `bun.lock`. `.github/workflows/audit.yml` runs `bun audit` every week and when `bun.lock` changes. It does not block a merge or a deploy.
 

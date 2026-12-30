@@ -11,7 +11,7 @@ import subprocess
 import sys
 import time
 import unicodedata
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, deque
 from collections.abc import Iterator
 from dataclasses import dataclass
 from http.client import HTTPException
@@ -38,7 +38,7 @@ WEBSITE_ICONS = "https://www.google.com/s2/favicons"
 
 TIME_LIMIT_SECONDS = 3.0
 _SIZE_LIMIT = 200_000
-_PLAN_WORD = re.compile(r"-(premium|plus|pro|nitro|unlimited|online|one)$")
+_DOWNLOADS_AT_ONCE = 6
 
 _SVG = "image/svg+xml"
 _SVG_ROOT = "{http://www.w3.org/2000/svg}svg"
@@ -114,7 +114,7 @@ def find_icon(service: str, icon_field: str | None) -> Icon | None:
     found: SimpleQueue[Icon | None] = SimpleQueue()
 
     def search() -> None:
-        found.put(next(_icons(service, icon_field, deadline), None))
+        found.put(_first_icon(service, icon_field, deadline))
 
     # Python cannot interrupt a hanging DNS lookup or a server that sends one byte per second. It can stop waiting.
     Thread(target=search, daemon=True).start()
@@ -147,32 +147,53 @@ def is_website(icon_field: str) -> bool:
     return re.fullmatch(r"([a-z0-9-]+\.)+[a-z]{2,}", icon_field, re.IGNORECASE) is not None
 
 
-def _icons(service: str, icon_field: str | None, deadline: float) -> Iterator[Icon]:
-    for address in _addresses(service, icon_field):
-        answer = _download(address, deadline)
-        icon = read_icon(*answer, seconds=deadline - time.monotonic()) if answer else None
-        if icon:
-            yield icon
+def _first_icon(service: str, icon_field: str | None, deadline: float) -> Icon | None:
+    """The first in the order of the addresses, even when a later one answers sooner."""
+    answers: dict[str, SimpleQueue[tuple[str, bytes] | None]] = {
+        address: SimpleQueue() for address in _addresses(service, icon_field)
+    }
+    waiting = deque(answers)
+
+    def download() -> None:
+        while True:
+            try:
+                address = waiting.popleft()
+            except IndexError:
+                return
+            answers[address].put(_download(address, deadline))
+
+    # Not a ThreadPoolExecutor, because Python waits for its running downloads before it exits.
+    for _ in range(min(_DOWNLOADS_AT_ONCE, len(answers))):
+        Thread(target=download, daemon=True).start()
+    try:
+        for queue in answers.values():
+            answer = queue.get(timeout=max(0, deadline - time.monotonic()))
+            icon = read_icon(*answer, seconds=deadline - time.monotonic()) if answer else None
+            if icon:
+                return icon
+    except Empty:
+        pass
+    finally:
+        waiting.clear()
+    return None
 
 
 def _addresses(service: str, icon_field: str | None) -> Iterator[str]:
     if icon_field:
         yield f"{WEBSITE_ICONS}?sz=128&domain={icon_field}" if is_website(icon_field) else icon_field
         return
-    slugs = _slugs(service)
-    for slug in slugs:
+    for slug in _slugs(service):
         yield f"{DASHBOARD_ICONS}/svg/{slug}.svg"
         yield f"{DASHBOARD_ICONS}/webp/{slug}.webp"
-    for slug in slugs:
         yield f"{SIMPLE_ICONS}/{slug.replace('-', '')}"
 
 
 def _slugs(service: str) -> list[str]:
-    """The names a catalog may use for a service, with and without the word for its plan."""
+    """The names a catalog may use for a service. The last words can be its plan, so each name has one word less."""
     letters = unicodedata.normalize("NFKD", service.lower().replace("+", " plus"))
     plain = "".join(letter for letter in letters if not unicodedata.combining(letter))
-    slug = re.sub(r"[^a-z0-9]+", "-", plain).strip("-")
-    return [name for name in dict.fromkeys([slug, _PLAN_WORD.sub("", slug)]) if name]
+    words = re.findall(r"[a-z0-9]+", plain)
+    return ["-".join(words[:count]) for count in range(len(words), 0, -1)]
 
 
 def _http_only() -> request.OpenerDirector:
