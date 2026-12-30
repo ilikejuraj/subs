@@ -43,9 +43,15 @@ def _saved_form(client: FlaskClient, subscription_id: int = 1) -> dict[str, str]
 def _error(response: TestResponse, field: str) -> str:
     assert response.status_code == 422
     editor = read_editor(response)
-    invalid = [item for item in editor.find_all(name=field) if item.attributes.get("aria-invalid") == "true"]
     message = editor.find("p", id=f"{field}-error")
-    assert all(message.attributes["id"] in item.attributes["aria-describedby"].split() for item in invalid)
+    controls = [item for item in editor.find_all(name=field) if item.attributes.get("type") != "hidden"]
+    assert controls
+    if field in {"active", "category"}:
+        assert {control.attributes["type"] for control in controls} == {"radio"}
+    else:
+        for control in controls:
+            assert control.attributes.get("aria-invalid") == "true"
+            assert message.attributes["id"] in control.attributes.get("aria-describedby", "").split()
     return message.text
 
 
