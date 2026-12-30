@@ -90,4 +90,6 @@ Pushing to `main` deploys to production through `.github/workflows/deploy.yml` (
 
 `main` only accepts squash-merged pull requests with a passing `check` job.
 
+GitHub sends security alerts for `uv.lock`, but it does not read `bun.lock`. `.github/workflows/audit.yml` runs `bun audit` every week and when `bun.lock` changes. It does not block a merge or a deploy.
+
 Login rate limiting is not in the app; it is a Vercel Firewall rule on `POST /login`, configured in the dashboard.
