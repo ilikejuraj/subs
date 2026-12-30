@@ -28,9 +28,9 @@ Preconditions:
 - **Sort by name.** Run `$S click --role link --name Name`, then `$S rows`. Under `Active`: Cloud Storage, Course Platform, Netflix. Under `Cancelled`: Print Magazine. Return with `$S goto /`.
 - **Letters.** Run `$S check --css '.list .icon:text-is("PM")'`: a subscription without an icon shows its letters.
 - **Totals.** Run `$S check --text '44.57€ a month'` and `$S check --text '534.80€ a year'`. `Each month by category` has the share and the monthly cost of each category:
-  - `$S check --css '.shares li:has-text("Essential"):has-text("22%"):has-text("10.00€")'`
-  - `$S check --css '.shares li:has-text("Entertainment"):has-text("29%"):has-text("12.90€")'`
-  - `$S check --css '.shares li:has-text("Professional"):has-text("49%"):has-text("21.67€")'`
+  - `$S check --css '.shares li:has(span:text-is("Essential")):has(span:text-is("22%")):has(span:text-is("10.00€"))'`
+  - `$S check --css '.shares li:has(span:text-is("Entertainment")):has(span:text-is("29%")):has(span:text-is("12.90€"))'`
+  - `$S check --css '.shares li:has(span:text-is("Professional")):has(span:text-is("49%")):has(span:text-is("21.67€"))'`
 - **Next 12 months.** Run `$S proof page-months`. The list starts with the next calendar month. A month costs 32.90€, 10.00€ more when Course Platform falls on three days in it, and 120.00€ more in March. Compare a month with `$S feed`: Netflix and Course Platform have no access offset, so their events are their charges. Do not use the last month, because the feed ends 12 months from today.
 - **Layouts.** Run `$S resize 402 874` and `$S proof page-iphone`, `$S resize 834 1194` and `$S proof page-ipad`, then `$S resize 1440 1100`. Below 760 px everything is one column. From 760 px the costs are beside the list, and from 1240 px each subscription is one line that also shows the payment method.
 - **Dark mode.** Run `$S theme dark`, then `$S proof page-dark`. The header is near-white on a black page. Return with `$S theme light`.

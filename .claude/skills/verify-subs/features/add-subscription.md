@@ -51,7 +51,7 @@ Preconditions:
   - `$S click --role link --name "Delete subscription" --then-text "Delete Verify Radio? You can't undo this."`
   - `$S click --role button --name Delete --then-text "Verify Radio deleted"`
 
-  Run `$S javascript off` and `$S goto /subscriptions/add`, then repeat Validate, Duplicate, Fill in and Save. The notification stays until the next page: more than 3 seconds later, run `$S check --css '#notifications[role=status] .toast'`, then `$S goto /` and `$S check --css '#notifications[role=status] .toast' --absent`. Run `$S sql "SELECT * FROM subscriptions WHERE service = 'Verify Radio'" --save add-save-nojs`. Return with `$S javascript on` and `$S goto /`.
+  Run `$S javascript off` and `$S goto /subscriptions/add`, then repeat Validate, Duplicate, Fill in and Save. The notification stays until the next page: more than 3 seconds later, run `$S check --css '#notifications[role=status] .toast'`, then `$S goto '/?sort=name'` and `$S check --css '#notifications[role=status] .toast' --absent`. Run `$S rows`: Verify Radio has the same date, cost and access note as in Confirm. Run `$S sql "SELECT * FROM subscriptions WHERE service = 'Verify Radio'" --save add-save-nojs`. Return with `$S javascript on` and `$S goto /`.
 - **Restore.** The [edit](./edit-subscription.md) and [delete](./delete-subscription.md) recipes use Verify Radio, and the delete recipe removes it. If you do not run them, delete it with the commands above.
 
 ## Gotchas

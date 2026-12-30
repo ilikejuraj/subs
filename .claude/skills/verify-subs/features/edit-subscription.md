@@ -35,13 +35,13 @@ Preconditions:
   - `$S click --role link --name "Verify Radio" --loose --then-text "Edit"`
   - `$S fill --label "Cost in €" --value 11`
   - `$S click --text Cancelled --within '#subscription-editor' --then-text "The details below are locked."`
-  - `$S check --label "Cost in €" --disabled`
+  - `$S check --css '#billing-details:has([name=category]):not(:has(:is(input, select):enabled))'`: every billing detail is locked.
   - `$S proof edit-cancel`
   - `$S click --css '#save-subscription' --then-text "Verify Radio saved"`
-- **Confirm.** Run `$S sql "SELECT active, end_date, cost, category FROM subscriptions WHERE service = 'Verify Radio'" --save edit-cancel`. `active` is `f`, `cost` is `11.00`, `category` is still `Professional`, and `end_date` is two days after the first charge that follows today, the date that the editor showed.
+- **Confirm.** Run `$S sql "SELECT active, end_date, cost, category FROM subscriptions WHERE service = 'Verify Radio'" --save edit-cancel`. `active` is `f`, `cost` is `11.00`, `category` is still `Professional`, and `end_date` is two days after the first charge that follows today, the date that the editor showed. Run `$S feed`: Verify Radio has one event, on that date.
 - **Locked while cancelled.** Run:
   - `$S click --role link --name "Verify Radio" --loose --then-text "Edit"`
-  - `$S check --label "Cost in €" --disabled`
+  - `$S check --css '#billing-details:has([name=category]):not(:has(:is(input, select):enabled))'`: every billing detail is locked.
   - `$S fill --label Service --value "Verify Radio 2"`
   - `$S fill --label Icon --value http://localhost:5173/.claude/skills/verify-subs/fixtures/icon.svg`
   - `$S click --css '#save-subscription' --then-text "Verify Radio 2 saved"`
@@ -57,6 +57,8 @@ Preconditions:
   - `$S click --text Cancelled --within '#subscription-editor'`
   - `$S click --css '#save-subscription' --then-text "Verify Radio 2 saved"`
   - `$S check --role heading --name Ended`, `$S rows` and `$S proof edit-ended`: Verify Radio 2 is the only one under `Ended`.
+  - `$S sql "SELECT active, end_date FROM subscriptions WHERE service = 'Verify Radio 2'" --save edit-ended`: `f`, and 40 days before the first charge that follows today.
+  - `$S feed`: Verify Radio 2 has no event.
   - `$S click --role link --name "Verify Radio 2" --loose --then-text "Edit"`
   - `$S click --text Active --within '#subscription-editor'`
   - `$S fill --label "Access offset" --value 2`
@@ -68,7 +70,7 @@ Preconditions:
   - `$S click --text Cancelled --within '#subscription-editor'`
   - `$S click --css '#save-subscription' --then-text "Verify Radio 2 saved"`
   - `$S click --role link --name "Verify Radio 2" --loose --then-text "The details below are locked."`
-  - `$S check --label "Cost in €" --disabled`
+  - `$S check --css '#billing-details:has([name=category]):not(:has(:is(input, select):enabled))'`: every billing detail is locked.
   - `$S fill --label Service --value "Verify Radio"`
   - `$S click --text Active --within '#subscription-editor'`
   - `$S click --css '#save-subscription' --then-text "Verify Radio saved"`
