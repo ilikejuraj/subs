@@ -22,7 +22,7 @@ Preconditions:
 
 - Logged in, with unmodified seed data.
 
-- **Next charge.** Run `$S rows`. The lines before the first heading are the subscriptions charged on the next charge day. The page heading names that day: `Today`, `Tomorrow`, or `In 5 days`, with the full date after it. With the seed it is the nearer one of Netflix (the last day of the month) and Course Platform (every 14 days from 5 January 2026), and both when they fall on the same day.
+- **Next charge.** Run `$S rows`. The lines before the first heading are the subscriptions charged on the next charge day. The page heading names that day: `Today`, `Tomorrow`, or `In 5 days`, with the full date after it. With the seed it is the nearest of Netflix (the last day of the month), Course Platform (every 14 days from 5 January 2026) and Cloud Storage (15 March), and every one of them that falls on that day.
 - **Groups.** The headings in `$S rows` are, in this order and only when they have rows, `Later this week`, the rest of the month such as `Later in June`, `Later` and `Ended`. If this week reaches into the next month, the second heading is that month, such as `July`. Cloud Storage says `Access renews 18 Mar`, three days after its billing date. Print Magazine says `Entertainment, ends`, and its date is 20 days after launch.
 - **Sort by cost.** Run `$S click --role link --name Cost`, then `$S rows`. It ends `at: /?sort=cost`. Under `Cost per month`: Course Platform 21.67€, Netflix 12.90€, Cloud Storage 10.00€. Under `Cancelled`: Print Magazine.
 - **Sort by name.** Run `$S click --role link --name Name`, then `$S rows`. Under `Active`: Cloud Storage, Course Platform, Netflix. Under `Cancelled`: Print Magazine. Return with `$S goto /`.

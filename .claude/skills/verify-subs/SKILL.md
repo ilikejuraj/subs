@@ -52,17 +52,18 @@ Page state persists between commands. Each command exits 1 on failure and prints
 ```bash
 $S login                                                  # through the real login form
 $S goto /                                                 # also: back, press Escape
-$S check --text '44.57€'                                  # or --absent, --disabled, --value V
+$S check --text '44.57€ a month'                          # or --absent, --disabled, --value V
 $S click --role link --name Netflix --loose               # exact name or text unless --loose
 $S fill --label "Cost in €" --value 9.99
 $S select --label "Paid with" --value "mBank VISA"
 $S click --text Cancelled --within '#subscription-editor'
 $S click --css '#save-subscription' --then-text "Netflix saved"
 $S rows                                                   # the next charge, then the list with its headings and dates
+$S click --role link --name "Copy calendar link" --then-text "Calendar link copied"
+$S clipboard                                              # the copied link
 $S resize 402 874                                         # true widths from 320 px; the layout changes at 760 and 1240 px
 $S theme dark                                             # or light
 $S javascript off                                         # from the next page load; turn it on again afterwards
-$S clipboard
 $S feed                                                   # fetch the calendar without a session
 $S sql "SELECT service, active, end_date FROM subscriptions"   # read-only session
 ```
