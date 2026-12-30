@@ -2,6 +2,7 @@ from collections.abc import Iterator
 from datetime import date, datetime, timedelta, tzinfo
 from decimal import Decimal
 from itertools import takewhile
+from typing import TypedDict, Unpack
 
 from dateutil.relativedelta import relativedelta
 from sqlalchemy.exc import IntegrityError
@@ -14,6 +15,19 @@ from subs.models.subscription import Subscription
 from subs.repositories import subscription as subscription_repository
 
 _UNIQUE_SERVICE_CONSTRAINT = "subscriptions_service_key"
+
+
+class SubscriptionInput(TypedDict):
+    service: str
+    start_date: date
+    category: Category
+    billing_period: BillingPeriod
+    billing_interval: int
+    billing_date_offset: int
+    payment_method: PaymentMethod
+    cost: Decimal
+    url: str | None
+    image_url: str | None
 
 
 class SubscriptionError(Exception):
@@ -39,35 +53,10 @@ class SubscriptionNotFoundError(SubscriptionError, LookupError):
         super().__init__(f"Subscription {subscription_id} was not found")
 
 
-def create_subscription(
-    *,
-    service: str,
-    start_date: date,
-    category: Category,
-    billing_period: BillingPeriod,
-    billing_interval: int,
-    billing_date_offset: int,
-    payment_method: PaymentMethod,
-    cost: Decimal,
-    url: str | None,
-    image_url: str | None,
-) -> Subscription:
-    _ensure_service_is_unique(service)
+def create_subscription(**values: Unpack[SubscriptionInput]) -> Subscription:
+    _ensure_service_is_unique(values["service"])
 
-    subscription = Subscription(
-        service=service,
-        start_date=start_date,
-        category=category,
-        active=True,
-        end_date=None,
-        billing_period=billing_period,
-        billing_interval=billing_interval,
-        billing_date_offset=billing_date_offset,
-        payment_method=payment_method,
-        cost=cost,
-        url=url,
-        image_url=image_url,
-    )
+    subscription = Subscription(**values, active=True, end_date=None)
     subscription_repository.add_subscription(subscription)
 
     _commit()
@@ -78,38 +67,30 @@ def update_subscription(
     *,
     subscription_id: int,
     active: bool,
-    service: str,
-    start_date: date,
-    category: Category,
-    billing_period: BillingPeriod,
-    billing_interval: int,
-    billing_date_offset: int,
-    payment_method: PaymentMethod,
-    cost: Decimal,
-    url: str | None,
-    image_url: str | None,
     as_of: date,
+    **values: Unpack[SubscriptionInput],
 ) -> Subscription:
     subscription = require_subscription(subscription_id)
-    _ensure_service_is_unique(service, subscription_id)
+    _ensure_service_is_unique(values["service"], subscription_id)
 
     if subscription.active or active:
         end_date = None
         if not active:
-            end_date = get_end_date(start_date, billing_period, billing_interval, billing_date_offset, as_of)
+            end_date = get_end_date(
+                values["start_date"],
+                values["billing_period"],
+                values["billing_interval"],
+                values["billing_date_offset"],
+                as_of,
+            )
+        for name, value in values.items():
+            setattr(subscription, name, value)
         subscription.active = active
-        subscription.start_date = start_date
         subscription.end_date = end_date
-        subscription.category = category
-        subscription.billing_period = billing_period
-        subscription.billing_interval = billing_interval
-        subscription.billing_date_offset = billing_date_offset
-        subscription.payment_method = payment_method
-        subscription.cost = cost
-
-    subscription.service = service
-    subscription.url = url
-    subscription.image_url = image_url
+    else:
+        subscription.service = values["service"]
+        subscription.url = values["url"]
+        subscription.image_url = values["image_url"]
 
     _commit()
     return subscription
