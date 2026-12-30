@@ -37,7 +37,7 @@ def test_rejected_login_keeps_dashboard_private(app: Flask) -> None:
         assert not session.get("authenticated")
 
 
-@pytest.mark.parametrize("path", ["/login", "/subscriptions/add"])
+@pytest.mark.parametrize("path", ["/login", "/logout", "/subscriptions/add", "/subscriptions/1/remove"])
 def test_csrf_rejection_renders_error_without_changes(
     app: Flask, authenticated_client: FlaskClient, repository: Repository, path: str
 ) -> None:
