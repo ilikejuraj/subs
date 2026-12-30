@@ -107,7 +107,9 @@ def _sent(response: TestResponse) -> str:
     return "\n".join(f"{answer.headers}\n{answer.get_data(as_text=True)}" for answer in (*response.history, response))
 
 
-def test_guest_receives_no_private_value(app: Flask, filled: Repository) -> None:
+def test_guest_receives_no_private_value(app: Flask, filled: Repository, monkeypatch: pytest.MonkeyPatch) -> None:
+    # A signed cookie contains the second, and in some seconds it contains a value such as VISA by chance.
+    monkeypatch.setattr(TimestampSigner, "get_timestamp", lambda _self: 1798502400)
     private_values = {
         *_spellings(AMOUNTS_OF_THE_OWNER + AMOUNTS_PER_YEAR),
         *OTHER_PRIVATE_VALUES,
