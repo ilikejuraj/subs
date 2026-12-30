@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Subs prototypes</title>
+<style>
+body { font: 17px/1.5 system-ui; max-width: 40rem; margin: 2rem auto; padding: 0 1rem }
+h2 { margin: 2rem 0 0; font-size: 1.2rem }
+p { margin: .25rem 0 }
+a { display: inline-block; padding: .6rem 1rem .6rem 0; min-height: 1.5rem }
+</style>
+<h1>Subs prototypes</h1>
+<p>Fake data. The passphrase is <b>subs</b>. Changes last until you reload.</p>
+<main></main>
+<script>
+const designs = { "a2-agenda": ["A2, Agenda, second version", "The next charge, colored by its icon. A strip at the bottom changes the colors, the day, and the theme."], "a-agenda": ["A, Agenda", "What gets charged next, in order."], "b-proportions": ["B, Proportions", "The list is the chart."], "c-calendar": ["C, Calendar", "A month on the wall."], "d-shelf": ["D, Shelf", "The icons are the page."] };
+const views = { Owner: "role=owner", Guest: "role=guest", Editor: "role=owner&screen=edit&id=12", "Cancelled editor": "role=owner&screen=edit&id=16", Login: "role=guest&screen=login" };
+document.querySelector("main").innerHTML = Object.entries(designs).map(([folder, [name, idea]]) => `<h2>${name}</h2><p>${idea}</p>` + Object.entries(folder === "a2-agenda" ? { ...views, "Add (try Discord Nitro)": "role=owner&screen=add" } : views).map(([label, query]) => `<a href="${folder}/index.html?${query}${folder === "a2-agenda" ? "&tune" : ""}">${label}</a>`).join("")).join("");
+</script>
+</html>

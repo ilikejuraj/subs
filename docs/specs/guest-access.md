@@ -1,0 +1,87 @@
+# Guest access
+
+Status: settled. The design ran as a spike against a copy of the app, and its tests pass.
+
+## What each person gets
+
+| | Guest | Owner |
+| --- | --- | --- |
+| Services, categories, dates, schedules, status, icons | Yes | Yes |
+| Order by cost, share of spending | Yes, whole percents | Yes, whole percents |
+| Charge, monthly cost, yearly cost, totals | No | Yes |
+| Payment method | No | Yes |
+| Calendar link and token | No | Yes |
+| Editor, add, update, delete | No, redirected to `/login` | Yes |
+
+## How it works
+
+Two existing mechanisms do the work.
+
+1. **Routes stay closed by default.** `auth_required` in `src/subs/__init__.py` already blocks every endpoint that is not in `public_endpoints`. Add `subscriptions.index` to that set and nothing else.
+2. **One module builds the page.** `render_dashboard()` in a new `src/subs/dashboard_page.py` passes two things to the template. `rows` holds public facts. `owner` holds everything private, and it is `None` for a guest.
+
+This line is the only place that decides what a guest sees:
+
+```python
+owner = _owner_view(data) if session.get("authenticated") else None
+```
+
+The template never receives a `Subscription` model or the `DashboardData` object. A template that asks for `row.cost` prints nothing, because public rows have no such field.
+
+```python
+@dataclass(frozen=True)
+class PublicRow:
+    id: int
+    service: str
+    category: str
+    active: bool
+    event_date: date | None
+    cost_rank: int  # 0 is the most expensive
+    share_percent: int  # share of yearly spending
+
+
+@dataclass(frozen=True)
+class OwnerView:
+    monthly_total: str
+    yearly_total: str
+    amounts: dict[int, Amounts]  # charge, monthly, yearly, payment method
+    calendar_feed_url: str
+```
+
+The real `PublicRow` also needs the schedule, the access date for the note, the icon, its color, and the letters. The page also needs public shares by category and the number of charges per month. Guests never see the start date or the text of the icon field, so neither belongs in a public row.
+
+## Login
+
+- Keep the path `POST /login`. The Vercel Firewall rate limit matches it.
+- `GET /login` renders the guest dashboard with the login form open. Redirects land there, and the navbar link works without JavaScript.
+- A wrong passphrase renders the same page with the error in the form.
+- Login and logout redirect to `/`.
+
+## Caching and search engines
+
+- Send `Cache-Control: no-store` on every response to a logged-in session, so the back button does not show amounts after logout. The spike checks the header. Nobody has checked the back button in Safari yet.
+- Send `X-Robots-Tag: noindex` on the dashboard. This is a default I chose, because the page is for friends and not for search results.
+
+## Tests that must exist
+
+The spike has all four.
+
+1. A guest visits every reachable page, including a wrong login and a blocked update. The body and headers contain no amount, payment method, `€`, calendar path, or token.
+2. The owner's page contains those same values. Without this test, the first one could pass on an empty page.
+3. A loop over `app.url_map` asserts that every endpoint outside the public set redirects to `/login`, for every method. New routes are covered automatically.
+4. Logout hides the values again.
+
+I checked that the tests can fail by adding four faults: owner data sent to everyone, a payment method in a `title` attribute, the editor route opened, and the delete route opened. The tests caught all four.
+
+Nine existing tests need changes. Some expect `/` to redirect, and others read the old template.
+
+## What guests can still work out
+
+- One known price reveals the approximate scale. If Netflix costs 13.99€ and is 9% of spending, the total is roughly 155€ a month. You accepted this. Whole percents keep it approximate.
+- The page now queries the database for every visitor. Today a visitor without a login never reaches the database.
+
+## Rejected
+
+- **Checks in the template.** Each new field would be a new chance to leak.
+- **Hiding values with CSS or JavaScript.** The values would still reach the browser.
+- **A separate guest template.** Two templates drift apart.

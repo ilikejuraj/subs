@@ -1,0 +1,126 @@
+# Service icons
+
+Status: settled. The lookup ran against 60 services. The database columns, the editor preview, and the refresh command are not built.
+
+## Behavior
+
+The first match wins:
+
+1. The icon field, when you fill it. It takes an image link, or a website such as `voyo.sk`.
+2. An icon in dashboard-icons with the service's name.
+3. An icon in Simple Icons with the service's name.
+4. One or two letters from the name.
+
+A website in the icon field loads that site's own icon through Google's favicon address.
+
+A filled icon field never falls back to the name. If its icon does not load, the page shows letters, so you notice.
+
+The server does the lookup when you save and stores a copy of the image. Visitors load icons only from Subs. If a source disappears, saved icons keep working.
+
+## Why these sources
+
+The service link is gone, so the lookup has only the name to work with. The name finds 48 of the 60 test services. dashboard-icons finds 39 of them, and Simple Icons adds HBO Max, Claude, Cursor, JetBrains, DigitalOcean, Audible, O2, Revolut, and Raycast. Neither needs a credit on the page.
+
+The other 12 need a website in the icon field, and all 12 then get an icon. They are Adobe Creative Cloud, Kindle Unlimited, The New York Times, SkyShowtime, Voyo, SME, Denník N, Bolt Plus, Wolt+, Alza Plus+, Rohlík, and MultiSport.
+
+| Source | Services found, of 60 | License | Notes |
+| --- | --- | --- | --- |
+| Simple Icons | 39 | CC0 | One color. Has no Disney+, Microsoft, Adobe, Amazon, ChatGPT, Xbox, or Nintendo |
+| dashboard-icons | 42, or 39 by guessing the file name | Apache-2.0 | Full color, 3,960 SVG files |
+| selfh.st/icons | 45, or 44 by guessing the file name | CC BY 4.0 | Full color, 7,811 SVG files. Needs a visible credit |
+| svgl | 33 | MIT | |
+| Iconify logos | 27 | CC0 | |
+| LobeHub | 15 | MIT | AI companies |
+| DuckDuckGo favicons | 54, only 10 at 64 px or more | None published | Too small |
+| Google favicons | 60, of which 48 at 64 px or more | None published | Unofficial address. Works for every Slovak service in the list |
+| The site's own `apple-touch-icon` | 34 | None published | Many sites block automated requests |
+| Clearbit | 0 | | The address no longer resolves |
+| logo.dev, Brandfetch | Not tested | Account needed | |
+
+All six catalogs together miss Voyo, SME, Denník N, Wolt, Alza, Rohlík, and MultiSport. Only the site icon covers them.
+
+Two services end up with a blurry icon, because their site icon is under 64 px: Kindle Unlimited and MultiSport. An image link fixes those.
+
+A license on a catalog does not cover the trademarks in it. Every catalog says so. Showing a logo to identify the service is the normal use.
+
+These counts are from 29 December 2026. The list of 60 is my guess at services you might have. I did not read your database.
+
+## Guessing the catalog file name
+
+No index file is needed. Make a slug from the name, request it, and try again without a trailing plan word.
+
+```python
+TAIL = r"-(premium|plus|pro|nitro|unlimited|online|one)$"
+
+
+def slugs(name: str) -> list[str]:
+    text = unicodedata.normalize("NFKD", name.lower().replace("+", " plus"))
+    text = "".join(char for char in text if not unicodedata.combining(char))
+    slug = re.sub(r"[^a-z0-9]+", "-", text).strip("-")
+    return list(dict.fromkeys([slug, re.sub(TAIL, "", slug)]))
+```
+
+Request `https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/<slug>.svg`, then the `webp` folder. For Simple Icons, remove the hyphens and request `https://cdn.simpleicons.org/<slug>`. For a website, request `https://www.google.com/s2/favicons?sz=128&domain=<domain>`. All three return an error for an unknown name.
+
+## Storage
+
+Add one nullable `icon` text column that holds a data URI. The page puts it straight into `<img src>`, so there is no icon route and no extra request. An SVG inside `<img>` cannot run scripts.
+
+The 60 icons total 111 KB. The median is 1.2 KB and the largest is 17 KB.
+
+The existing `image_url` column holds the icon field. Its validation must also accept a website.
+
+## Logo color
+
+The header and the editor take their color from the logo. The server reads it when it stores the icon, and saves it in a second nullable column, `icon_color`.
+
+![The colors read from 60 logos](../prototypes/a2-agenda/logo-colors.webp)
+
+The rule has four steps:
+
+1. Draw the icon at 256 px and count its colors. Ignore white and transparent pixels.
+2. If less than 12% of the logo has a tint, use its most common color. This gives black for GitHub Copilot and `#1a1d29` for Disney+.
+3. Otherwise find the largest family of similar colors.
+4. Average that family by area. If one shade fills at least 90% of the family, use that exact shade.
+
+It ran on 60 logos at about 10 ms each. 40 of them have one shade or are black, and keep their exact color. 17 change visibly compared with the most vivid shade, such as iCloud+, Wolt, and Netflix.
+
+Do not average the whole logo. The red, blue, green, and yellow of Google would turn brown.
+
+This needs two new Python packages. `resvg-py` draws SVG files, has an MIT license, and is 1.5 MB. Pillow reads PNG, WebP, and ICO files. The browser could do the same work without them, but then `refresh-icons` could not fill in the colors of your existing subscriptions.
+
+The code is in [spikes.md](../spikes.md).
+
+## Colors around the logo color
+
+Python turns `icon_color` into four CSS variables, and the page puts them on the header, the editor, and the notification.
+
+- `--day` is the color itself, unchanged.
+- `--day-ink` is white if white has at least 4.5:1 contrast on it, else black.
+- `--day-soft` is the ink mixed toward the color, as far as 4.6:1 contrast allows.
+- `--day-line` is the color mixed 28% toward the ink.
+
+Without a color, the stylesheet's defaults apply. They are black in light mode and `#f2f2f2` in dark mode.
+
+A very dark logo is one whose red, green, and blue values are all below 48. It keeps its own color in light mode, such as `#1a1d29` for Disney+, and gets the `#f2f2f2` defaults in dark mode. Variables in a `style` attribute win over the stylesheet, so send the colors under other names, such as `--logo`, and mark very dark logos with an attribute. The stylesheet then sets `--day` from them for each mode. The function `paint` in [the prototype](../prototypes/a2-agenda/index.html) shows the same rule.
+
+## Rules for the lookup
+
+- A failed lookup never blocks a save. The icon stays empty and the page shows letters.
+- A failed `refresh-icons` keeps the icon that is already stored.
+- Skip the lookup when the name and the icon field did not change.
+- Stop after 3 seconds in total. A match by name took 0.2 seconds at the median, and no match took 0.9 seconds. The slowest took 1.7 seconds.
+- Accept only image content types, and at most 200 KB.
+- Request only `http` and `https` addresses. Only the owner can start a lookup, so private addresses are not blocked. This is a choice, not an oversight.
+- Send only the service name or the website.
+- Render every icon on a light tile in both themes. GitHub, Apple, Notion, and Vercel are black on transparent and disappear on a dark background.
+
+## Editor preview
+
+The editor asks `GET /subscriptions/preview`, which [frontend.md](frontend.md#the-editor-preview) describes. This work adds the icon and the header colors to its answer. Python stays the only place that knows the letter rule and the color rule.
+
+## Existing subscriptions
+
+Add a `flask --app app refresh-icons` command that runs the lookup for every row. Run it once after the release. Do not do network requests in a migration.
+
+For a service that the name does not find, the command uses the domain of its old service link, and writes that domain into the icon field. This is the last use of the old links, so it must run before the `url` column is dropped.
