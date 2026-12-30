@@ -40,15 +40,6 @@
   </span>
 {% endmacro %}
 
-{% macro service_link(subscription) %}
-  <a href="{{ subscription.url }}" class="btn btn-ghost btn-sm btn-square rounded-box text-base-content/70 no-underline hover:bg-base-content/10 hover:text-base-content" target="_blank" rel="noopener noreferrer" title="Visit {{ subscription.service }}" aria-label="Visit {{ subscription.service }} (opens in a new tab)">
-    <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M15 3h6v6m0-6L10 14"></path>
-      <path d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5"></path>
-    </svg>
-  </a>
-{% endmacro %}
-
 {% macro billing_schedule(subscription) %}
   {% if subscription.billing_interval == 1 %}{{ {'day': 'Daily', 'week': 'Weekly', 'month': 'Monthly', 'year': 'Yearly'}[subscription.billing_period.value] }}{% else %}Every {{ subscription.billing_interval }} {{ subscription.billing_period.value }}s{% endif %}
 {% endmacro %}
@@ -188,9 +179,6 @@
                         <td class="sticky left-0 z-5 bg-base-100/95 bg-clip-padding py-2 font-semibold transition-colors group-hover:bg-[color-mix(in_oklab,var(--color-primary)_5%,var(--color-base-100))] backdrop-blur-xl">
                           <div class="flex items-center gap-4">
                             {{ service_edit_button(subscription) }}
-                            {% if subscription.url %}
-                              <span class="ml-auto shrink-0">{{ service_link(subscription) }}</span>
-                            {% endif %}
                           </div>
                         </td>
                         <td>
@@ -224,7 +212,6 @@
                   >
                     <div class="mb-4 flex items-center justify-between gap-4">
                       {{ service_edit_button(subscription, "size-10") }}
-                      {% if subscription.url %}<span class="shrink-0">{{ service_link(subscription) }}</span>{% endif %}
                     </div>
                     <div class="mb-4 flex flex-wrap items-center gap-2">
                       {{ status_badge(subscription) }}
