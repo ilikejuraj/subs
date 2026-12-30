@@ -54,7 +54,7 @@ Facts found while planning the overhaul that the code does not make obvious. `CL
 - `Image.thumbnail` changes the picture itself. After `_logo_color` has read a bitmap, only 256 px of it are left, so `_small_copy` opens the file again.
 - When `ImageOps.exif_transpose` turns a picture, it writes the EXIF data again. Damaged data then raises a `struct.error`, a `TypeError` or an `AttributeError`, so `_small_copy` keeps the original.
 - Pillow cuts 16-bit gray off at 255, so nearly everything becomes white. `_small_copy` keeps such a picture as it is.
-- Simple Icons answers 403 to the default `User-Agent` of `urllib`.
+- Simple Icons answers 403 to the default `User-Agent` of `urllib`. With `Mozilla/5.0`, some websites behind Cloudflare answer 403 with a page that checks for a human. The lookup therefore calls itself `icon-lookup/1.0`.
 
 ## Testing
 

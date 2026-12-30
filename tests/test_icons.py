@@ -616,7 +616,7 @@ def test_request_tells_only_what_is_looked_up(sources: Sources) -> None:
             "Accept-Encoding": "identity",
             "Connection": "close",
             "Host": sources.address.removeprefix("http://"),
-            "User-Agent": "Mozilla/5.0",
+            "User-Agent": "icon-lookup/1.0",
         }
 
 

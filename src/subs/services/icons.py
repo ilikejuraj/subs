@@ -211,7 +211,8 @@ def _http_only() -> request.OpenerDirector:
         request.UnknownHandler,
     ):
         opener.add_handler(handler())
-    opener.addheaders = [("User-Agent", "Mozilla/5.0")]  # Simple Icons refuses the default of urllib
+    # Simple Icons refuses the default of urllib, and Cloudflare stops a client that claims to be a browser.
+    opener.addheaders = [("User-Agent", "icon-lookup/1.0")]
     return opener
 
 
