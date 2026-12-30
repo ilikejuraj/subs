@@ -37,8 +37,8 @@ Every PR must pass the `check` job. The boxes below come on top of it. Tick a bo
 | 4b | Merged | [#13](https://github.com/ilikejuraj/subs/pull/13) |
 | 5 | Merged | [#14](https://github.com/ilikejuraj/subs/pull/14) |
 | 6 | Merged | [#15](https://github.com/ilikejuraj/subs/pull/15) |
-| 7 | In review | [#16](https://github.com/ilikejuraj/subs/pull/16) |
-| 7b | Not started | |
+| 7 | Merged | [#16](https://github.com/ilikejuraj/subs/pull/16) |
+| 7b | In review | [#17](https://github.com/ilikejuraj/subs/pull/17) |
 | 7c | Not started | |
 | 8 | Not started | |
 
@@ -175,17 +175,17 @@ Files: a new migration, `models/subscription.py`, `services/icons.py`, `tests/`,
 - [x] **Unit.** `flask db check` finds no difference.
 - [x] **Live.** In a disposable database, migrate to the revision before this one, insert a subscription with a link, and then upgrade. The subscription is still there and the dashboard loads.
 - [x] **Perf.** No measurement. The query already skips the column.
-- [ ] Do not add a subscription during this deploy. It would fail until the new code is live.
+- [x] Do not add a subscription during this deploy. It would fail until the new code is live.
 
 ## PR 7b: own-lookups
 
-From CodeRabbit's security findings on PR 5, which were read only after the merge. [icons.md](specs/icons.md) says that only the owner can start a lookup. The preview should make sure of that.
+From CodeRabbit's security findings on PR 5, which were read only after the merge. [icons.md](specs/icons.md) says that only the owner can start a lookup. Another website could open the preview in the owner's browser with any address in it, and the server requested that address. The other website saw no answer.
 
 Files: `src/subs/blueprints/subscriptions.py`, `tests/`, `CLAUDE.md`, `docs/specs/icons.md`.
 
-- [ ] Look up an icon only when the request comes from a page of the app.
-- [ ] **Unit.** A request from another site starts no lookup. The editor's own request still does.
-- [ ] **Live.** The same in Chromium and WebKit. The editor still shows the icon while you type.
+- [x] Look up an icon only when the request comes from a page of the app.
+- [x] **Unit.** A request from another site starts no lookup. The editor's own request still does.
+- [x] **Live.** The same in Chromium and WebKit. The editor still shows the icon while you type.
 
 ## PR 7c: small-icons
 
