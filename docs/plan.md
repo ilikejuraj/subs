@@ -30,8 +30,8 @@ Every PR must pass the `check` job. The boxes below come on top of it. Tick a bo
 | 0 | Merged | [#8](https://github.com/ilikejuraj/subs/pull/8) |
 | 1 | Merged | [#9](https://github.com/ilikejuraj/subs/pull/9) |
 | 2 | Merged | [#10](https://github.com/ilikejuraj/subs/pull/10) |
-| 3 | In review | [#11](https://github.com/ilikejuraj/subs/pull/11) |
-| 4 | Not started | |
+| 3 | Merged | [#11](https://github.com/ilikejuraj/subs/pull/11) |
+| 4 | In review | [#12](https://github.com/ilikejuraj/subs/pull/12) |
 | 4b | Not started | |
 | 5 | Not started | |
 | 6 | Not started | |
@@ -83,31 +83,31 @@ Specs: [frontend.md](specs/frontend.md), [ui.md](specs/ui.md). Prototype A2 is t
 
 Files: `src/subs/templates/`, `src/subs/dashboard_page.py`, `blueprints/subscriptions.py`, `forms/editor.py`, `assets/`, `assets.py`, `vite.config.mjs`, `package.json`, `ci.yml`, `tests/`, `.claude/skills/verify-subs/`, `CLAUDE.md`, `README.md`.
 
-- [ ] Build the page with the `rows` and `owner` split from [guest-access.md](specs/guest-access.md). `owner` is always present in this PR.
-- [ ] Show the next charge in the header, on black for now, or near-white in dark mode.
-- [ ] Show the next billing date, the access date as a note, and the end date for cancelled subscriptions. Update the matching line in `CLAUDE.md`.
-- [ ] Compute the header, the groups, the sorting, and the next 12 months on the server, as [ui.md](specs/ui.md#what-the-server-computes) describes.
-- [ ] Build the category buttons in their colors, and Active and Cancelled in green and raspberry.
-- [ ] Apply the one rule for hover, pressed, focus, and selected to every control.
-- [ ] Build the notification with its fades. It is black for now, because the logo color comes in PR 5.
-- [ ] Give the login page and the expired-form page the new styles. Both use Tailwind today.
-- [ ] Render the editor on the server. Add `GET /subscriptions/add`.
-- [ ] Add `GET /subscriptions/preview` for the letters, the next charges, and the end date.
-- [ ] Change the date field to `%Y-%m-%d` and `type="date"`.
-- [ ] Write the CSS and the TypeScript modules. Delete the old modules, Tailwind, daisyUI, and Chart.js.
-- [ ] Show an icon from `image_url` when it exists, else letters. The icon field still takes only an image link. Websites come in PR 5, so leave them out of its hint.
-- [ ] Add `npm run typecheck` to CI.
-- [ ] Update the `verify-subs` recipes and `CLAUDE.md`.
-- [ ] Update `scripts/control-subs`. Change the asset paths and the heading it looks for. Add true widths from 320 px, dark mode, and a page without JavaScript.
-- [ ] **Unit.** The route tests cover the locked editor, validation errors, sorting, `GET /subscriptions/add`, and the preview with valid and half-typed values.
-- [ ] **Unit.** The next 12 months and the groups are right at a month end, at a year end, and for a subscription with an access offset.
-- [ ] **Live.** With `verify-subs`, add, edit, cancel with a changed cost, reactivate, and delete. Check each result with `sql`. Cancel a subscription whose category is not Professional. Afterwards, the changed cost is saved and the category is unchanged.
-- [ ] **Live.** Back, forward, Escape, a direct link, and a reload all work with the editor open. Adding and deleting a subscription work with JavaScript turned off.
-- [ ] **Live.** Screenshots at 402, 834, and 1440 px, light and dark, match the prototype. No horizontal scroll from 320 to 1440 px. No axe violations at WCAG AA.
-- [ ] **Live.** Every control changes on hover and on press, except the selected ones.
-- [ ] **Live.** Repeat the main steps in Playwright's WebKit at 402 px. It is the closest test to Safari without an iPhone. The prototype passes it. Install the engine with `uv run --with playwright==1.66.1 python -m playwright install webkit`, the version that `control-subs` pins. `control-subs` drives only Chromium, so use a separate script.
+- [x] Build the page with the `rows` and `owner` split from [guest-access.md](specs/guest-access.md). `owner` is always present in this PR.
+- [x] Show the next charge in the header, on black for now, or near-white in dark mode.
+- [x] Show the next billing date, the access date as a note, and the end date for cancelled subscriptions. Update the matching line in `CLAUDE.md`.
+- [x] Compute the header, the groups, the sorting, and the next 12 months on the server, as [ui.md](specs/ui.md#what-the-server-computes) describes.
+- [x] Build the category buttons in their colors, and Active and Cancelled in green and raspberry.
+- [x] Apply the one rule for hover, pressed, focus, and selected to every control.
+- [x] Build the notification with its fades. It is black for now, because the logo color comes in PR 5.
+- [x] Give the login page and the expired-form page the new styles. Both use Tailwind today.
+- [x] Render the editor on the server. Add `GET /subscriptions/add`.
+- [x] Add `GET /subscriptions/preview` for the letters, the next charges, and the end date.
+- [x] Change the date field to `%Y-%m-%d` and `type="date"`.
+- [x] Write the CSS and the TypeScript modules. Delete the old modules, Tailwind, daisyUI, and Chart.js.
+- [x] Show an icon from `image_url` when it exists, else letters. The icon field still takes only an image link. Websites come in PR 5, so leave them out of its hint.
+- [x] Add `npm run typecheck` to CI.
+- [x] Update the `verify-subs` recipes and `CLAUDE.md`.
+- [x] Update `scripts/control-subs`. Change the asset paths and the heading it looks for. Add true widths from 320 px, dark mode, and a page without JavaScript.
+- [x] **Unit.** The route tests cover the locked editor, validation errors, sorting, `GET /subscriptions/add`, and the preview with valid and half-typed values.
+- [x] **Unit.** The next 12 months and the groups are right at a month end, at a year end, and for a subscription with an access offset.
+- [x] **Live.** With `verify-subs`, add, edit, cancel with a changed cost, reactivate, and delete. Check each result with `sql`. Cancel a subscription whose category is not Professional. Afterwards, the changed cost is saved and the category is unchanged.
+- [x] **Live.** Back, forward, Escape, a direct link, and a reload all work with the editor open. Adding and deleting a subscription work with JavaScript turned off.
+- [x] **Live.** Screenshots at 402, 834, and 1440 px, light and dark, match the prototype. No horizontal scroll from 320 to 1440 px. No axe violations at WCAG AA.
+- [x] **Live.** Every control changes on hover and on press, except the selected ones.
+- [x] **Live.** Repeat the main steps in Playwright's WebKit at 402 px. It is the closest test to Safari without an iPhone. The prototype passes it. Install the engine with `uv run --with playwright==1.66.1 python -m playwright install webkit`, the version that `control-subs` pins. `control-subs` drives only Chromium, so use a separate script.
 - [ ] **Live, by the owner, after the deploy.** Use it on an iPhone in Safari. Check the text, the safe areas, and that buttons and rows react to a tap.
-- [ ] **Perf.** JavaScript and CSS together are under 20 kB gzipped, without fonts. Today they are 76.0 kB, from `npx vite build`.
+- [x] **Perf.** JavaScript and CSS together are under 20 kB gzipped, without fonts. Today they are 76.0 kB, from `npx vite build`.
 - [ ] **Perf.** After the deploy, opening the editor takes under 300 ms on the owner's phone. If it takes longer, render the forms into the page.
 
 ## PR 4b: verify-skill
