@@ -9,7 +9,7 @@ Anyone who opens Subs sees the services, their dates, their schedules and the di
 - `auth-form` opens and closes the login form in the header.
 - `auth-reject` refuses an empty or a wrong passphrase.
 - `auth-login` shows the private values.
-- `auth-logout` hides them again, also after Back.
+- `auth-logout` hides them again, also after Back, and leaves no passphrase in the form.
 - `auth-ended` handles a page that is still open after its session ended.
 - `auth-old-tab` logs in from a page that is older than its form's token.
 
@@ -52,6 +52,7 @@ Preconditions:
 - **Skip login when logged in.** Run `$S goto /login`. It ends `at: /`.
 - **Log out.** Run `$S click --role button --name "Log out" --then-text "Logged out"` and `$S proof auth-logout`. It ends `at: /`. Run `$S check --css 'body:not(:has-text("€"))'`, then `$S doctor`: it says `logged out`.
 - **Back.** Run `$S back`, then `$S check --css 'body:not(:has-text("€"))'`: the page of the owner does not come back.
+- **Back to the login form.** Run `$S login` and `$S click --role button --name "Log out" --then-text "Logged out"`. Run `$S back` and once more `$S back`, which ends `at: /login`. Run `$S check --label Passphrase --value ''`: the passphrase is gone.
 - **Ended session.** Run `$S login`, then `$S end-session`: the page still shows amounts. Run `$S check --text '44.57€ a month'`, then `$S click --role link --name "Print Magazine" --loose --then-text "Passphrase"`. It ends `at: /login`.
 - **Expired form.** Send a form of such a page. Run `$S login`, `$S end-session`, `$S click --role button --name "Log out" --then-text "Your form has expired"` and `$S proof auth-expired`. Return with `$S click --role link --name "Open subscriptions"`, which ends `at: /`.
 - **Old tab.** A login in a second tab makes the token of this page invalid, and the form gets a new one before it is sent. Run:
@@ -74,4 +75,5 @@ Preconditions:
 - `goto` prints the status after redirects, so a private address shows `HTTP 200`. Check the `at:` line.
 - `check --absent` ignores what is hidden, so `auth-guest` uses `:not(:has(...))`.
 - Safari can show the page of the owner after Back over HTTP, although it is sent with `no-store`. Over HTTPS, as in production, it does not.
+- A logout while a save is still running needs two commands at the same time, so no recipe shows it. `tests/test_auth.py` covers it.
 - There is no rate limit locally. It is a Vercel Firewall rule.

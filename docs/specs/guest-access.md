@@ -23,7 +23,7 @@ Two existing mechanisms do the work.
 This line is the only place that decides what a guest sees:
 
 ```python
-owner = _owner_view(data) if session.get("authenticated") else None
+owner = _owner_view(data) if is_owner() else None
 ```
 
 The template never receives a `Subscription` model or the `DashboardData` object. A template that asks for `row.cost` prints nothing, because public rows have no such field.
@@ -59,7 +59,8 @@ The real `PublicRow` also needs the schedule, the access date for the note, the 
 
 ## Caching and search engines
 
-- Send `Cache-Control: no-store` on every response to a logged-in session, so the back button does not show amounts after logout. The spike checks the header. Nobody has checked the back button in Safari yet.
+- Send `Cache-Control: no-store` on every response, also to guests. Back then shows no amounts after a logout. It also does not restore the login form, which in Chromium still held the passphrase. [knowledge.md](../knowledge.md) says what each browser does.
+- Keep the login in its own cookie, not in the session. Only a login and a logout write that cookie. An answer that changes the session sends back everything that its request knew, so the answer to a slow save could bring a login back after the logout.
 - Send `X-Robots-Tag: noindex` on the dashboard. This is a default I chose, because the page is for friends and not for search results.
 
 ## Tests that must exist
@@ -78,6 +79,9 @@ Nine existing tests need changes. Some expect `/` to redirect, and others read t
 ## What guests can still work out
 
 - One known price reveals the approximate scale. If Netflix costs 13.99€ and is 9% of spending, the total is roughly 155€ a month. You accepted this. Whole percents keep it approximate.
+- A subscription that has not started yet shows its first charge, which is its start date.
+- One known price and the percents give the other prices within about ±12%. Somebody who saves the page after each change of the list gets closer. In a simulation it was about ±2% after 15 changes.
+- A login cookie that was copied before the logout still works for up to 31 days after the login, because the server keeps no list of logins. A new `SECRET_KEY` ends every login at once.
 - The page now queries the database for every visitor. Today a visitor without a login never reaches the database.
 
 ## Rejected

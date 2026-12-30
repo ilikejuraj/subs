@@ -17,6 +17,7 @@ Facts found while planning the overhaul that the code does not make obvious. `CL
 
 - **Cancelling saves pending edits.** Changing the cost and choosing Cancelled in one save must keep the new cost. Browsers do not submit disabled fields, so the form adds them back in a `formdata` listener. With radio buttons, it must add only the checked one.
 - **Editing a cancelled subscription ignores billing fields.** The update route restores the saved values before validation, and the service ignores them again.
+- **The login must stay out of the session.** Answers can arrive in another order than their requests, and an answer that changes the session overwrites all of it. A save that waited for an icon brought the login back after a logout in another tab. `login.py` therefore uses a cookie that only a login and a logout write.
 - **Dropping a column needs two releases.** First mark it `deferred=True`, so the running code no longer reads it. A later release drops it. Inserts still name the column, so adding a subscription can fail during the minute of the second deploy.
 - **Renewals count from the original charge date,** never from the previous renewal. A subscription from 31 January renews on 28 February and then on 31 March.
 - **The access date and the billing date differ** when the offset is not zero. The page shows the billing date and mentions the access date in a note. The calendar feed shows access dates. `Schedule.billing_dates` lists billing dates, and `Schedule.next_access_date` finds the next access date.
@@ -28,7 +29,8 @@ Facts found while planning the overhaul that the code does not make obvious. `CL
 ## Browser behavior
 
 - `<input type="date">` accepts only `YYYY-MM-DD` as its value. Any other format becomes an empty field, and the server then reports a missing date.
-- **`no-store` keeps the owner's page out of Back, but only over HTTPS in Safari.** Checked with macOS WebKit 27.3 and Chromium 161. Without the header, both show the amounts again after logging out and going back. With it, WebKit loads the page again over HTTPS and still restores it over HTTP. Chromium keeps the page over HTTPS while the owner is logged in and drops it when logging out changes the cookie. A test on `http://localhost` therefore shows amounts in Safari that production does not.
+- **`no-store` keeps pages out of Back, but only over HTTPS in Safari.** Checked with macOS WebKit 27.3 and Chromium 161. Without the header, both show the amounts again after logging out and going back. With it, WebKit loads the page again over HTTPS and still restores it over HTTP. Chromium keeps the page over HTTPS and drops it when a login or a logout changes an `HttpOnly` cookie. A test on `http://localhost` therefore shows amounts in Safari that production does not.
+- **Chromium restores typed text on Back, also in a password field.** Without `no-store`, the login form still held the passphrase after a login and a logout. WebKit restored the same page with an empty field.
 - Playwright's WebKit never restores a page on Back, and Playwright starts Chromium with `--disable-back-forward-cache`. A Back test there passes without testing anything. Remove that flag, and use a `WKWebView` for Safari.
 - WebKit cancels a running `fetch` as soon as a form is sent. A script that sends a form after a `fetch` must expect a second submit while it waits.
 - iOS zooms the page when a focused input has text under 16 px.

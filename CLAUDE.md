@@ -33,7 +33,8 @@ Requests flow through `blueprints` → `forms` → `services` → `repositories`
 
 - **Forms** own input validation. `service_values()` returns a `SubscriptionInput`, the typed kwargs of `create_subscription`/`update_subscription`, so a new subscription field must be added to that type in `services/subscription.py` and to the form.
 - **Services** own business rules and the transaction. Repository functions only add, delete, or query; `_commit()` in `services/subscription.py` commits and translates `IntegrityError` into domain errors. Routes turn those errors into form field errors and re-render with a 422.
-- **Auth** is an app-wide `before_request` in `src/subs/__init__.py`. Every endpoint requires a session unless it is listed in `public_endpoints`. The calendar feed is public but guarded by the token in its URL. `/` is public and shows guests the page without private values. `/login` is the same page with the login form open. Every response to a logged-in session is `no-store`, so Back shows no amounts after logging out.
+- **Auth** is an app-wide `before_request` in `src/subs/__init__.py`. Every endpoint requires a login unless it is listed in `public_endpoints`. The calendar feed is public but guarded by the token in its URL. `/` is public and shows guests the page without private values. `/login` is the same page with the login form open. Every response is `no-store`, so after logging out, Back shows neither amounts nor a login form that still holds the passphrase.
+- **The login is not in the session.** It has its own signed cookie, which only a login and a logout write. A response that changes the session sends back everything that its request knew, so the answer to a slow save would undo a logout. `is_owner` in `login.py` reads the cookie. Ask it, and never store a login anywhere else.
 
 ### Dates and recurrence
 
