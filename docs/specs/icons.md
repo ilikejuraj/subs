@@ -89,7 +89,7 @@ Do not average the whole logo. The red, blue, green, and yellow of Google would 
 
 Do not choose the family by area alone. Canva would turn from purple to cyan, and Mullvad VPN from yellow to navy.
 
-A logo comes out black when all its pixels have an alpha of 250 or less.
+A logo comes out black when step 1 ignores all its pixels.
 
 This needs two new Python packages. `resvg-py` draws SVG files, has an MIT license, and is 1.5 MB. Pillow reads PNG, WebP, and ICO files. The browser could do the same work without them, but then `refresh-icons` could not fill in the colors of your existing subscriptions.
 
