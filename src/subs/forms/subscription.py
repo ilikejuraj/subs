@@ -29,7 +29,7 @@ from wtforms.widgets import TextInput
 from subs.models.enums.billing_period import BillingPeriod
 from subs.models.enums.category import Category
 from subs.models.enums.payment_method import PaymentMethod
-from subs.services.icons import is_website
+from subs.services.icons import website
 from subs.services.subscription import SubscriptionInput, local_today
 
 _CENT = Decimal("0.01")
@@ -71,7 +71,7 @@ def _default_start_date() -> date:
 
 
 def _validate_icon(form: FlaskForm, field: StringField) -> None:
-    if not is_website(cast(str, field.data)):
+    if not website(cast(str, field.data)):
         for validate in _IMAGE_LINK_VALIDATORS:
             validate(form, field)
 

@@ -553,7 +553,9 @@ def test_rejected_form_starts_no_lookup(authenticated_client: FlaskClient, repos
     repository.find_icon.assert_not_called()
 
 
-@pytest.mark.parametrize("value", ["voyo.sk", "www.Voyo.sk", "HTTPS://example.com/a.png", "http://localhost:8000/a"])
+@pytest.mark.parametrize(
+    "value", ["voyo.sk", "www.Voyo.sk", "https://voyo.sk/", "HTTPS://example.com/a.png", "http://localhost:8000/a"]
+)
 def test_icon_field_takes_a_website_or_an_image_link(
     authenticated_client: FlaskClient, repository: Repository, value: str
 ) -> None:

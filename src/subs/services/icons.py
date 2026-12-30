@@ -39,6 +39,7 @@ WEBSITE_ICONS = "https://www.google.com/s2/favicons"
 TIME_LIMIT_SECONDS = 3.0
 _SIZE_LIMIT = 200_000
 _DOWNLOADS_AT_ONCE = 6
+_WEBSITE = re.compile(r"(?:https?://)?((?:[a-z0-9-]+\.)+[a-z]{2,})/?", re.IGNORECASE)
 
 _SVG = "image/svg+xml"
 _SVG_ROOT = "{http://www.w3.org/2000/svg}svg"
@@ -142,9 +143,10 @@ def _refresh_icon(subscription: Subscription) -> str:
     return "icon found"
 
 
-def is_website(icon_field: str) -> bool:
-    """The icon field holds a website such as voyo.sk, or else an image link."""
-    return re.fullmatch(r"([a-z0-9-]+\.)+[a-z]{2,}", icon_field, re.IGNORECASE) is not None
+def website(icon_field: str) -> str | None:
+    """The domain of a website such as voyo.sk or https://voyo.sk/. An address with a path is an image link."""
+    match = _WEBSITE.fullmatch(icon_field)
+    return match[1] if match else None
 
 
 def _first_icon(service: str, icon_field: str | None, deadline: float) -> Icon | None:
@@ -180,7 +182,8 @@ def _first_icon(service: str, icon_field: str | None, deadline: float) -> Icon |
 
 def _addresses(service: str, icon_field: str | None) -> Iterator[str]:
     if icon_field:
-        yield f"{WEBSITE_ICONS}?sz=128&domain={icon_field}" if is_website(icon_field) else icon_field
+        domain = website(icon_field)
+        yield f"{WEBSITE_ICONS}?sz=128&domain={domain}" if domain else icon_field
         return
     for slug in _slugs(service):
         yield f"{DASHBOARD_ICONS}/svg/{slug}.svg"
