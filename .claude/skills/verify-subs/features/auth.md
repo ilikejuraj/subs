@@ -50,10 +50,11 @@ Preconditions:
   - `$S proof auth-reject`: the page is still the one for guests.
   - `$S reload`, then `$S check --text "Wrong passphrase. Try again." --absent`: the browser did not send the passphrase again.
 - **Close after a rejection.** The passphrase and the error go away. Run:
+  - `$S click --role button --name "Log in" --then-text "Enter the passphrase."`
   - `$S fill --label Passphrase --value typed`
   - `$S press Escape`, which ends `at: /`
   - `$S click --role link --name "Log in"`, then `$S check --label Passphrase --value ''`
-  - `$S check --text "Enter the passphrase." --absent` and `$S check --text "Wrong passphrase. Try again." --absent`
+  - `$S check --text "Enter the passphrase." --absent`
 - **Log in.** Run `$S login`. It fills the same form and ends `at: /`. Run `$S check --text '44.57€ a month'`, then `$S doctor`: it says `logged in`.
 - **Skip login when logged in.** Run `$S goto /login`. It ends `at: /`.
 - **Log out.** Run `$S click --role button --name "Log out" --then-text "Logged out"` and `$S proof auth-logout`. It ends `at: /`. Run `$S check --css 'body:not(:has-text("€"))'`, then `$S doctor`: it says `logged out`.

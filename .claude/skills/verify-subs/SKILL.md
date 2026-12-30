@@ -61,6 +61,7 @@ $S fill --label "Cost in €" --value 9.99
 $S select --label "Paid with" --value "mBank VISA"
 $S click --text Cancelled --within '#subscription-editor'
 $S click --css '#save-subscription' --then-text "Netflix saved"
+$S drag-out --label Service                               # press on a field, let go in the middle of the page
 $S rows                                                   # the page heading, the next charge, then the list with its headings and dates
 $S click --role link --name "Copy calendar link" --then-text "Calendar link copied"
 $S clipboard                                              # the copied link

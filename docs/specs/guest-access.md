@@ -15,40 +15,18 @@ Status: built. `tests/test_guest_access.py` has the tests.
 
 ## How it works
 
-Two existing mechanisms do the work.
+Two mechanisms do the work.
 
-1. **Routes stay closed by default.** `auth_required` in `src/subs/__init__.py` already blocks every endpoint that is not in `public_endpoints`. Add `subscriptions.index` to that set and nothing else.
-2. **One module builds the page.** `render_dashboard()` in a new `src/subs/dashboard_page.py` passes two things to the template. `rows` holds public facts. `owner` holds everything private, and it is `None` for a guest.
+1. **Routes stay closed by default.** `auth_required` in `src/subs/__init__.py` blocks every endpoint that is not in `public_endpoints`. Only the page, the login, the logout, and the calendar feed are in it.
+2. **One module builds the page.** `render_dashboard()` in `src/subs/dashboard_page.py` passes three objects to the template. `page` holds public facts. `owner` holds everything private, and it is `None` for a guest. `editor` holds the open form, and only closed routes pass one.
 
 This line is the only place that decides what a guest sees:
 
 ```python
-owner = _owner_view(data) if is_owner() else None
+owner=_owner_view(data, groups) if is_owner() else None,
 ```
 
-The template never receives a `Subscription` model or the `DashboardData` object. A template that asks for `row.cost` prints nothing, because public rows have no such field.
-
-```python
-@dataclass(frozen=True)
-class PublicRow:
-    id: int
-    service: str
-    category: str
-    active: bool
-    event_date: date | None
-    cost_rank: int  # 0 is the most expensive
-    share_percent: int  # share of yearly spending
-
-
-@dataclass(frozen=True)
-class OwnerView:
-    monthly_total: str
-    yearly_total: str
-    amounts: dict[int, Amounts]  # charge, monthly, yearly, payment method
-    calendar_feed_url: str
-```
-
-The real `PublicRow` also needs the schedule, the access date for the note, the icon, its color, and the letters. The page also needs public shares by category and the number of charges per month. Guests never see the start date or the text of the icon field, so neither belongs in a public row.
+The template never receives a `Subscription` model or the `DashboardData` object. A template that asks for `row.cost` prints nothing, because public rows have no such field. Guests never see the start date or the text of the icon field, so neither belongs in a public row.
 
 ## Login
 

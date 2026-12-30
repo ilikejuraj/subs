@@ -48,8 +48,8 @@ The date logic must stay in Python. The prototype's JavaScript copy of it exists
 
 ## Pages besides the dashboard
 
-- **Login.** Until guest access lands, `/login` is its own page. It uses Tailwind today, so it needs the new styles too. Use the black header and the passphrase form from the prototype.
-- **Expired form.** `errors/csrf.html` also uses Tailwind and needs the new styles.
+- **Login.** `/login` is the guest page with the login form open.
+- **Expired form.** `errors/csrf.html` has the black header, one sentence, and a link to the page.
 
 ## Rules
 

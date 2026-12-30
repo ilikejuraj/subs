@@ -20,7 +20,7 @@ Preconditions:
 
 - **Copy.** Run `$S click --role link --name "Copy calendar link" --then-text "Calendar link copied"`, then `$S clipboard`. It prints `http://localhost:<port>/calendar/<token>.ics`.
 - **Read.** Run `$S feed --save feed-events`. It prints `HTTP 200 text/calendar; charset=utf-8` and one `YYYYMMDD <service>` line per event. With the seed: Netflix falls on the last day of each month, 12 times (13 if the window starts and ends on such a day); Cloud Storage appears once, on 18 March (twice if today is 18 March, because both ends of the window count); Course Platform appears every 14 days, 26 or 27 times; Print Magazine appears once, 20 days after launch.
-- **Details.** Run `grep -E '^(NAME|DESCRIPTION)' <file> | sort -u` with the path that `feed` printed. The four events differ only in these details, and `\n` is written as text:
+- **Details.** Run `grep -E '^(NAME|DESCRIPTION)' <file> | sort -u` with the path that `feed` printed. It prints these five lines, and `\n` is written as text:
   - `NAME:Subscriptions`
   - `DESCRIPTION:Entertainment\nEvery month\n12.90€\nmBank MasterCard`
   - `DESCRIPTION:Entertainment\nEvery month\n7.50€\nmBank VISA`

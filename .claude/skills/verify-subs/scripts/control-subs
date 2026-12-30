@@ -179,6 +179,8 @@ def read_feed(url: str) -> tuple[int, str, str]:
             return response.status, response.headers["Content-Type"], response.read().decode()
     except urllib.error.HTTPError as error:
         return error.code, error.headers["Content-Type"], ""
+    except OSError:
+        return 0, "", ""
 
 
 def checked(command: list[str], **kwargs) -> str:
@@ -527,6 +529,17 @@ def click(page: Page, args: argparse.Namespace) -> None:
 
 
 @drive
+def drag_out(page: Page, args: argparse.Namespace) -> None:
+    """Press on the target and let go in the middle of the page, as when somebody selects text too far."""
+    view = load_state()["view"]
+    find(page, args).hover()
+    page.mouse.down()
+    page.mouse.move(view["width"] / 2, view["height"] / 2, steps=5)
+    page.mouse.up()
+    settle(page, args)
+
+
+@drive
 def fill(page: Page, args: argparse.Namespace) -> None:
     # Flask fetches the icons. VITE_ORIGIN works only in our browser, so it needs the real port.
     fixtures = f"http://127.0.0.1:{load_state()['vite_port']}/{FIXTURES.relative_to(REPO)}"
@@ -668,6 +681,7 @@ def parse() -> argparse.Namespace:
     add("forward", forward)
     add("reload", reload, then)
     add("click", click, target, then)
+    add("drag-out", drag_out, target)
     add("fill", fill, target).add_argument("--value", required=True, help="{fixtures} is the address of ../fixtures")
     add("select", select, target).add_argument("--value", required=True)
     add("press", press, then).add_argument("key")
