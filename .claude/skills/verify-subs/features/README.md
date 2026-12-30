@@ -30,7 +30,7 @@ Each file has an H1, one paragraph, then exactly these H2s: `Sub-features`, `How
 
 ## Features
 
-- [Log in and out](./auth.md) covers the passphrase, protected pages, logout, an ended session and an expired form.
+- [Guests and login](./auth.md) covers the page without a login, private addresses, the passphrase, logout, an ended session, an expired form and an old tab.
 - [Page](./dashboard.md) covers the next charge, the groups, sorting, spending, the next 12 months, the layouts, dark mode and the empty state.
 - [Add a subscription](./add-subscription.md) covers the editor for a new subscription, the preview while typing, an image link, validation, duplicates and the notification.
 - [Edit, cancel and reactivate](./edit-subscription.md) covers the editor, its addresses, locked fields, an ended subscription and the same steps without JavaScript.

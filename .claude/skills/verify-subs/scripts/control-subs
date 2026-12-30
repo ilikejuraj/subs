@@ -374,8 +374,8 @@ def doctor(_args: argparse.Namespace) -> None:
             port = (response.server_addr() or {}).get("port")
             probe.close()
             checks.append(("browser loads assets from our Vite", port == state["vite_port"], f"port {port}"))
-            home = page.context.request.get(state["url"] + "/", max_redirects=0)
-            print(f"info  page {page.url}, {'logged in' if home.status == 200 else 'logged out'}")
+            home = page.context.request.get(state["url"] + "/").text()
+            print(f"info  page {page.url}, {'logged in' if 'aria-label="Log out"' in home else 'logged out'}")
 
     for label, good, detail in checks:
         print(f"{'ok   ' if good else 'FAIL '} {label}{f' ({detail})' if detail else ''}")
@@ -460,13 +460,27 @@ def drive(action):
     return command
 
 
-@drive
-def login(page: Page, args: argparse.Namespace) -> None:
+def log_in(page: Page) -> None:
     page.goto(f"{load_state()['url']}/login")
     if page.url.endswith("/login"):
         page.get_by_label("Passphrase").fill(PASSPHRASE)
         page.get_by_role("button", name="Log in").click()
-    expect(page.get_by_role("group", name="Sort by")).to_be_visible()
+    expect(page.get_by_role("button", name="Log out")).to_be_visible()
+
+
+@drive
+def login(page: Page, args: argparse.Namespace) -> None:
+    log_in(page)
+    settle(page, args)
+
+
+@drive
+def end_session(page: Page, args: argparse.Namespace) -> None:
+    tab = page.context.new_page()
+    log_in(tab)
+    tab.get_by_role("button", name="Log out").click()
+    expect(tab.get_by_role("link", name="Log in")).to_be_visible()
+    tab.close()
     settle(page, args)
 
 
@@ -538,7 +552,7 @@ def check(page: Page, args: argparse.Namespace) -> None:
 @drive
 def rows(page: Page, _args: argparse.Namespace) -> None:
     """Print the next charge, then the list with its headings and dates, in display order."""
-    parts = page.locator("[data-subscription-id], .list h2, .list time").locator("visible=true")
+    parts = page.locator(".row, .list h2, .list time").locator("visible=true")
     for item in parts.all():
         print(" | ".join(part.strip() for part in item.inner_text().splitlines() if part.strip()))
 
@@ -640,6 +654,7 @@ def parse() -> argparse.Namespace:
     add("doctor", doctor)
     add("cleanup", cleanup)
     add("login", login)
+    add("end-session", end_session, help="log in and out in a second tab, and leave the page of the first one open")
     add("goto", goto, then).add_argument("path")
     # Without --then-text: waiting for it hangs when Chromium restores a stored page.
     add("back", back)
