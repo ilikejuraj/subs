@@ -1,5 +1,5 @@
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta, tzinfo
 from decimal import Decimal
 from itertools import takewhile
@@ -42,6 +42,9 @@ class Schedule:
 
     def access_dates(self, as_of: date, range_end: date) -> list[date]:
         return list(takewhile(lambda day: day <= range_end, self._iter_access_dates(as_of)))
+
+    def billing_dates(self, as_of: date) -> Iterator[date]:
+        return replace(self, offset=0)._iter_access_dates(as_of)
 
     def end_date(self, as_of: date) -> date:
         index = self._first_renewal_index(as_of + timedelta(days=1))

@@ -1,9 +1,7 @@
-import json
-import re
+from collections.abc import Callable
 from datetime import date, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
-from typing import Any
 
 import pytest
 from conftest import Repository
@@ -11,6 +9,7 @@ from dateutil.relativedelta import relativedelta
 from factories import make_subscription, subscription_input
 from flask import Flask
 from flask.testing import FlaskClient
+from html_page import read_editor, read_page
 from sqlalchemy.exc import IntegrityError
 from werkzeug.test import TestResponse
 
@@ -23,7 +22,7 @@ from subs.services.subscription import local_today
 def _form_data(**overrides: str) -> dict[str, str]:
     return {
         "service": "Netflix",
-        "start_date": "31.01.2026",
+        "start_date": "2026-01-31",
         "category": "Entertainment",
         "billing_period": "month",
         "billing_interval": "1",
@@ -34,19 +33,25 @@ def _form_data(**overrides: str) -> dict[str, str]:
     } | overrides
 
 
-def _editor_payload(response: TestResponse) -> dict[str, Any]:
-    match = re.search(
-        r'<script id="subscription-data" type="application/json">(.*?)</script>', response.get_data(as_text=True)
-    )
-    assert match is not None
-    return json.loads(match[1])
+def _saved_form(client: FlaskClient, subscription_id: int = 1) -> dict[str, str]:
+    """What the editor of a saved subscription holds, including its locked fields."""
+    editor = read_editor(client.get(f"/subscriptions/{subscription_id}"))
+    editor.find("fieldset", id="billing-details").attributes.pop("disabled", None)
+    return editor.submitted_values()
+
+
+def _error(response: TestResponse, field: str) -> str:
+    assert response.status_code == 422
+    editor = read_editor(response)
+    invalid = [item for item in editor.find_all(name=field) if item.attributes.get("aria-invalid") == "true"]
+    message = editor.find("p", id=f"{field}-error")
+    assert all(message.attributes["id"] in item.attributes["aria-describedby"].split() for item in invalid)
+    return message.text
 
 
 def _assert_details_locked(response: TestResponse, *, locked: bool) -> None:
-    controls = {
-        match[2]: match[0]
-        for match in re.finditer(r'<(input|select)\b[^>]*\bid="([^"]+)"[^>]*>', response.get_data(as_text=True))
-    }
+    editor = read_editor(response)
+    details = editor.find("fieldset", id="billing-details")
     for name in (
         "category",
         "start_date",
@@ -56,10 +61,9 @@ def _assert_details_locked(response: TestResponse, *, locked: bool) -> None:
         "payment_method",
         "cost",
     ):
-        assert (" disabled" in controls[name]) is locked
+        assert {control.disabled for control in details.find_all(name=name)} == {locked}
     for name in ("service", "image_url", "active"):
-        assert " disabled" not in controls[name]
-    assert " disabled" in controls["end-date-display"]
+        assert {control.disabled for control in editor.find_all(name=name)} == {False}
 
 
 def test_create_saves_normalized_values(authenticated_client: FlaskClient, repository: Repository) -> None:
@@ -78,7 +82,7 @@ def test_create_saves_normalized_values(authenticated_client: FlaskClient, repos
 
     assert [item.status_code for item in response.history] == [302]
     assert response.status_code == 200
-    assert b"Netflix was added." in response.data
+    assert read_page(response).find(id="notifications").text == "Netflix added"
     (saved,) = repository.rows
     expected = subscription_input() | {
         "category": Category.PROFESSIONAL,
@@ -98,7 +102,7 @@ def test_edit_saves_all_fields_and_reloads_editor(authenticated_client: FlaskCli
     repository.rows.append(saved)
     data = _form_data(
         service="Nebula",
-        start_date="29.02.2024",
+        start_date="2024-02-29",
         category="Professional",
         billing_period="year",
         billing_interval="2",
@@ -110,12 +114,12 @@ def test_edit_saves_all_fields_and_reloads_editor(authenticated_client: FlaskCli
     )
 
     response = authenticated_client.post(
-        "/subscriptions/1/update", data=data | {"id": "99", "end_date": "01.01.1900"}, follow_redirects=True
+        "/subscriptions/1/update", data=data | {"id": "99", "end_date": "1900-01-01"}, follow_redirects=True
     )
 
     assert [item.status_code for item in response.history] == [302]
     assert response.status_code == 200
-    assert b"Nebula was updated." in response.data
+    assert read_page(response).find(id="notifications").text == "Nebula saved"
     expected = {
         "service": "Nebula",
         "start_date": date(2024, 2, 29),
@@ -133,24 +137,18 @@ def test_edit_saves_all_fields_and_reloads_editor(authenticated_client: FlaskCli
     assert {name: getattr(saved, name) for name in expected} == expected
     repository.commit.assert_called_once_with()
 
-    deep_link = authenticated_client.get("/subscriptions/1")
-    assert deep_link.status_code == 200
-    assert _editor_payload(deep_link)["1"] == {
-        "id": 1,
-        "values": data,
-        "endDate": "",
-        "editorUrl": "/subscriptions/1",
-        "updateUrl": "/subscriptions/1/update",
-        "removeUrl": "/subscriptions/1/remove",
-    }
-    assert b'value="29.02.2024"' in deep_link.data
+    editor = read_editor(authenticated_client.get("/subscriptions/1"))
+    assert editor.submitted_values() == data
+    assert editor.attributes["action"] == "/subscriptions/1/update"
+    assert editor.attributes["data-address"] == "/subscriptions/1"
+    assert editor.find("button", formaction="/subscriptions/1/remove")
 
 
 @pytest.mark.parametrize(
     ("field", "value"),
     [
         ("service", "   "),
-        ("start_date", "31.02.2026"),
+        ("start_date", "2026-02-31"),
         ("cost", "sNaN"),
         ("image_url", "ftp://example.com"),
     ],
@@ -160,8 +158,8 @@ def test_invalid_create_returns_field_error_without_saving(
 ) -> None:
     response = authenticated_client.post("/subscriptions/add", data=_form_data(**{field: value}))
 
-    assert response.status_code == 422
-    assert f'id="{field}-errors"' in response.get_data(as_text=True)
+    assert _error(response, field)
+    assert read_editor(response).submitted_values() == _form_data(**{field: value.strip()})
     assert repository.rows == []
     repository.commit.assert_not_called()
 
@@ -176,15 +174,15 @@ def test_invalid_edit_preserves_entered_and_saved_values(
 
     response = authenticated_client.post("/subscriptions/1/update", data=data)
 
-    assert response.status_code == 422
-    assert b'id="cost-errors"' in response.data
-    assert b'value="sNaN"' in response.data
-    assert b'value="Unsaved"' in response.data
-    assert b'value="https://unsaved.example.com"' in response.data
+    assert _error(response, "cost") == "Enter an amount, like 9.99."
     _assert_details_locked(response, locked=False)
-    payload = _editor_payload(response)["1"]
-    assert payload["values"] == _form_data(active="false")
-    assert payload["endDate"] == "02.03.2026"
+    editor = read_editor(response)
+    assert editor.submitted_values() == data
+    assert editor.find(data_end_date="").text == "2 March 2026"
+    # Choosing Cancelled again loads the saved details from this address.
+    assert "data-saved-as-cancelled" in editor.attributes
+    assert editor.attributes["data-address"] == "/subscriptions/1"
+    assert _saved_form(authenticated_client) == _form_data(active="false")
     assert vars(saved) == before
     repository.commit.assert_not_called()
 
@@ -195,8 +193,7 @@ def test_invalid_status_is_rejected(authenticated_client: FlaskClient, repositor
 
     response = authenticated_client.post("/subscriptions/1/update", data=_form_data(active="paused"))
 
-    assert response.status_code == 422
-    assert b'id="active-errors"' in response.data
+    assert _error(response, "active")
     assert saved.active is True
     repository.commit.assert_not_called()
 
@@ -212,8 +209,7 @@ def test_duplicate_name_is_rejected_including_cancelled_records(
 
     response = authenticated_client.post(path, data=_form_data(service=" nebula ", active="true"))
 
-    assert response.status_code == 422
-    assert b"A subscription with this service already exists." in response.data
+    assert _error(response, "service") == "nebula is already on your list."
     assert [vars(row) for row in repository.rows] == before
     repository.commit.assert_not_called()
 
@@ -225,7 +221,7 @@ def test_cancel_uses_submitted_schedule(app: Flask, authenticated_client: FlaskC
 
     response = authenticated_client.post(
         "/subscriptions/1/update",
-        data=_form_data(active="false", start_date=today.strftime("%d.%m.%Y"), billing_date_offset="5"),
+        data=_form_data(active="false", start_date=today.isoformat(), billing_date_offset="5"),
     )
 
     assert response.status_code == 302
@@ -240,12 +236,43 @@ def test_reactivate_clears_expiration(authenticated_client: FlaskClient, reposit
     saved = make_subscription(active=False, end_date=date(2026, 3, 2))
     repository.rows.append(saved)
 
-    response = authenticated_client.post("/subscriptions/1/update", data=_form_data(active="true"))
+    response = authenticated_client.post("/subscriptions/1/update", data=_form_data(active="true", cost="15"))
 
     assert response.status_code == 302
     assert saved.active is True
     assert saved.end_date is None
+    assert saved.cost == Decimal(15)
     repository.commit.assert_called_once_with()
+
+
+def test_reactivate_without_javascript_keeps_locked_details(
+    authenticated_client: FlaskClient, repository: Repository
+) -> None:
+    saved = make_subscription(active=False, end_date=date(2026, 3, 2), category=Category.ESSENTIAL)
+    repository.rows.append(saved)
+    before = dict(vars(saved))
+
+    submitted = read_editor(authenticated_client.get("/subscriptions/1")).submitted_values() | {"active": "true"}
+    response = authenticated_client.post("/subscriptions/1/update", data=submitted)
+
+    assert set(submitted) == {"service", "image_url", "active"}
+    assert response.status_code == 302
+    assert vars(saved) == before | {"active": True, "end_date": None}
+
+
+def test_cancelling_saves_a_changed_cost_and_keeps_the_category(
+    authenticated_client: FlaskClient, repository: Repository
+) -> None:
+    saved = make_subscription(category=Category.ESSENTIAL)
+    repository.rows.append(saved)
+
+    submitted = read_editor(authenticated_client.get("/subscriptions/1")).submitted_values()
+    response = authenticated_client.post(
+        "/subscriptions/1/update", data=submitted | {"active": "false", "cost": "11,50"}
+    )
+
+    assert response.status_code == 302
+    assert (saved.active, saved.cost, saved.category) == (False, Decimal("11.50"), Category.ESSENTIAL)
 
 
 @pytest.mark.parametrize("forged", [False, True], ids=["omitted", "forged"])
@@ -256,7 +283,7 @@ def test_cancelled_edit_preserves_protected_values(
         start_date=date(2026, 1, 15), billing_date_offset=-5, active=False, end_date=date(2026, 9, 15)
     )
     repository.rows.append(saved)
-    original = _editor_payload(authenticated_client.get("/subscriptions/1"))["1"]
+    before = dict(vars(saved))
     data = {"service": "Renamed", "image_url": "", "active": "false"}
     if forged:
         data = (
@@ -268,7 +295,7 @@ def test_cancelled_edit_preserves_protected_values(
                 billing_date_offset="invalid",
                 payment_method="invalid",
                 cost="sNaN",
-                end_date="01.01.1900",
+                end_date="1900-01-01",
             )
             | data
         )
@@ -276,8 +303,7 @@ def test_cancelled_edit_preserves_protected_values(
     response = authenticated_client.post("/subscriptions/1/update", data=data)
 
     assert response.status_code == 302
-    updated = _editor_payload(authenticated_client.get("/subscriptions/1"))["1"]
-    assert updated == original | {"values": original["values"] | {"service": data["service"], "image_url": ""}}
+    assert vars(saved) == before | {"service": "Renamed", "image_url": None}
     repository.commit.assert_called_once_with()
 
 
@@ -318,13 +344,16 @@ def test_invalid_cancelled_edit_preserves_errors_and_locked_saved_details(
         data={"service": "Unsaved", "active": "false", "image_url": "ftp://invalid.example.com"},
     )
 
-    assert response.status_code == 422
-    assert b'value="Unsaved"' in response.data
-    assert b'value="ftp://invalid.example.com"' in response.data
-    assert b"Image URL must use HTTP or HTTPS." in response.data
-    assert b'value="12.90"' in response.data
-    assert b'value="02.03.2026"' in response.data
+    assert _error(response, "image_url") == "Enter an image link that starts with http:// or https://."
     _assert_details_locked(response, locked=True)
+    editor = read_editor(response)
+    assert editor.submitted_values() == {
+        "service": "Unsaved",
+        "active": "false",
+        "image_url": "ftp://invalid.example.com",
+    }
+    assert editor.find(name="cost").value == "12.90"
+    assert editor.find(data_end_date="").text == "2 March 2026"
     assert vars(saved) == before
     repository.commit.assert_not_called()
 
@@ -336,17 +365,20 @@ def test_invalid_cancellation_retains_pending_details(
     repository.rows.append(saved)
     before = dict(vars(saved))
 
-    response = authenticated_client.post(
-        "/subscriptions/1/update",
-        data=_form_data(active="false", start_date="15.01.2026", billing_interval="3", cost="sNaN"),
-    )
+    data = _form_data(active="false", start_date="2026-01-15", billing_interval="3", cost="sNaN")
+    response = authenticated_client.post("/subscriptions/1/update", data=data)
 
-    assert response.status_code == 422
-    assert b'value="15.01.2026"' in response.data
-    assert b'value="3"' in response.data
-    assert b'value="sNaN"' in response.data
-    assert b"Cost must be a valid decimal amount." in response.data
+    assert _error(response, "cost") == "Enter an amount, like 9.99."
     _assert_details_locked(response, locked=True)
+    editor = read_editor(response)
+    details = editor.find("fieldset", id="billing-details")
+    assert [details.find(name=name).value for name in ("start_date", "billing_interval", "cost")] == [
+        "2026-01-15",
+        "3",
+        "sNaN",
+    ]
+    # Without JavaScript the locked fields would be missing from the next attempt.
+    assert editor.submitted_values() == data
     assert vars(saved) == before
     repository.commit.assert_not_called()
 
@@ -374,7 +406,7 @@ def test_delete_is_post_only_and_removes_record(authenticated_client: FlaskClien
 
     assert [item.status_code for item in response.history] == [302]
     assert response.status_code == 200
-    assert b"Netflix was permanently deleted." in response.data
+    assert read_page(response).find(id="notifications").text == "Netflix deleted"
     assert repository.rows == []
     repository.commit.assert_called_once_with()
 
@@ -390,7 +422,8 @@ def test_missing_record_redirects_with_error(
 
     assert [item.status_code for item in response.history] == [302]
     assert response.status_code == 200
-    assert b"That subscription could not be found." in response.data
+    notification = read_page(response).find(id="notifications").find("p", class_="bad")
+    assert notification.text == "That subscription could not be found."
     repository.commit.assert_not_called()
 
 
@@ -401,7 +434,7 @@ class _UniqueViolation(Exception):
 @pytest.mark.parametrize(
     ("path", "cause", "message"),
     [
-        ("/subscriptions/add", _UniqueViolation(), b"A subscription with this service already exists."),
+        ("/subscriptions/add", _UniqueViolation(), b"Changed is already on your list."),
         ("/subscriptions/1/update", Exception("check"), b"violates a database constraint"),
     ],
 )
@@ -419,34 +452,34 @@ def test_failed_commit_rolls_back_and_returns_useful_error(
     repository.rollback.assert_called_once_with()
 
 
-def test_dashboard_displayed_amounts_and_browser_payloads_agree(
-    authenticated_client: FlaskClient, repository: Repository
+def test_add_without_javascript(
+    authenticated_client: FlaskClient, repository: Repository, set_today: Callable[[date], None]
 ) -> None:
-    repository.rows.extend(
-        make_subscription(id=index, service=f"Annual {index}", billing_period=BillingPeriod.YEAR, cost=Decimal("19.99"))
-        for index in range(1, 7)
-    )
-    # This individual amount is exactly on a half-cent boundary too.
-    repository.rows.append(
-        make_subscription(
-            id=7,
-            service="Half cent",
-            category=Category.PROFESSIONAL,
-            billing_period=BillingPeriod.YEAR,
-            cost=Decimal("0.06"),
-        )
-    )
+    set_today(date(2026, 12, 29))
+    editor = read_editor(authenticated_client.get("/subscriptions/add"))
 
-    html = authenticated_client.get("/").get_data(as_text=True)
-    chart_match = re.search(r'<script id="category-chart-data" type="application/json">(.*?)</script>', html)
-    assert chart_match is not None
-    categories = {item["category"]: item for item in json.loads(chart_match[1])}
-    category = categories["Entertainment"]
+    assert editor.find("h2").text == "New subscription"
+    assert editor.find_all(name="active") == []
+    submitted = editor.submitted_values()
+    assert submitted == _form_data(service="", cost="", image_url="", start_date="2026-12-29", billing_date_offset="0")
 
-    assert category["monthlyCost"] == "9.995"
-    assert 'data-monthly-cost-label="10.00€"' in html
-    assert 'data-yearly-cost-label="119.94€"' in html
-    (half_cent,) = categories["Professional"]["subscriptions"]
-    assert half_cent["monthlyCost"] == "0.005"
-    assert half_cent["monthlyCostLabel"] == "0.01€"
-    assert half_cent["yearlyCostLabel"] == "0.06€"
+    response = authenticated_client.post(
+        editor.attributes["action"], data=submitted | {"service": "Radio", "cost": "9.99"}
+    )
+    assert response.status_code == 302
+    (saved,) = repository.rows
+    assert (saved.service, saved.cost, saved.start_date) == ("Radio", Decimal("9.99"), date(2026, 12, 29))
+
+
+def test_delete_asks_inside_the_editor(authenticated_client: FlaskClient, repository: Repository) -> None:
+    repository.rows.append(make_subscription())
+
+    def visible(path: str) -> str:
+        return read_editor(authenticated_client.get(path)).text
+
+    question = "Delete Netflix? You can't undo this."
+    assert question not in visible("/subscriptions/1")
+    assert "Delete subscription" in visible("/subscriptions/1")
+    assert question in visible("/subscriptions/1?delete=1")
+    link = read_editor(authenticated_client.get("/subscriptions/1")).find("a", class_="delete")
+    assert link.attributes["href"] == "/subscriptions/1?delete=1"

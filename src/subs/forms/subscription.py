@@ -1,6 +1,6 @@
 import re
 from datetime import date
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from typing import cast
 
 from flask import current_app
@@ -9,6 +9,7 @@ from wtforms import (
     DateField,
     DecimalField,
     IntegerField,
+    RadioField,
     SelectChoice,
     SelectField,
     StringField,
@@ -24,6 +25,7 @@ from wtforms.validators import (
     Regexp,
     ValidationError,
 )
+from wtforms.widgets import TextInput
 
 from subs.models.enums.billing_period import BillingPeriod
 from subs.models.enums.category import Category
@@ -34,6 +36,10 @@ _CENT = Decimal("0.01")
 _MAX_COST = Decimal("99999999.99")
 _SMALLINT_MIN = -32768
 _SMALLINT_MAX = 32767
+_COST_MESSAGE = "Enter an amount, like 9.99."
+_INTERVAL_MESSAGE = "Enter 1 or more, up to 32,767."
+_OFFSET_MESSAGE = "Enter whole days, from -32,768 to 32,767."
+_IMAGE_URL_MESSAGE = "Enter an image link that starts with http:// or https://."
 
 
 def _strip(value: str | None) -> str:
@@ -62,21 +68,19 @@ def _default_start_date() -> date:
 
 def _validate_cost(_form: FlaskForm, field: DecimalField) -> None:
     amount = field.data
-    if amount is None:
-        return
+    if amount is None or not amount.is_finite() or amount < 0:
+        raise ValidationError(_COST_MESSAGE)
+    if amount > _MAX_COST:
+        raise ValidationError("Enter an amount up to 99,999,999.99.")
+    if amount != amount.quantize(_CENT):
+        raise ValidationError("Enter an amount with at most two decimals, like 9.99.")
 
-    if not amount.is_finite():
-        raise ValidationError("Cost must be a valid decimal amount.")
-    if not Decimal(0) <= amount <= _MAX_COST:
-        raise ValidationError("Cost must be between 0 and 99,999,999.99.")
 
-    try:
-        normalized_amount = amount.quantize(_CENT)
-    except InvalidOperation as error:
-        raise ValidationError("Cost must be a valid decimal amount.") from error
+class CostField(DecimalField):
+    """Accepts a decimal comma, which the Slovak iPhone keypad types."""
 
-    if amount != normalized_amount:
-        raise ValidationError("Cost must have no more than two decimal places.")
+    def process_formdata(self, valuelist: list[str]) -> None:
+        super().process_formdata([value.replace(",", ".") for value in valuelist])
 
 
 class SubscriptionForm(FlaskForm):
@@ -84,82 +88,72 @@ class SubscriptionForm(FlaskForm):
         "Service",
         filters=[_strip],
         validators=[
-            DataRequired(message="Service name is required."),
-            Length(max=32, message="Service name must be at most 32 characters."),
+            DataRequired(message="Enter a name."),
+            Length(max=32, message="Enter at most 32 characters."),
         ],
     )
-    start_date = DateField(
-        "Original charge date",
-        format="%d.%m.%Y",
-        default=_default_start_date,
-        validators=[InputRequired(message="Original charge date is required.")],
+    image_url = URLField(
+        "Icon",
+        filters=[_strip_optional],
+        validators=[
+            Optional(),
+            URL(require_tld=False, message=_IMAGE_URL_MESSAGE),
+            Regexp(r"^https?://\S+$", flags=re.IGNORECASE, message=_IMAGE_URL_MESSAGE),
+        ],
     )
-    category = SelectField(
+    category = RadioField(
         "Category",
         choices=[category.value for category in Category],
         coerce=Category,
         default=Category.ENTERTAINMENT,
-        validators=[InputRequired(message="Category is required.")],
+        validators=[InputRequired(message="Choose a category.")],
     )
-    billing_period = SelectField(
-        "Billing period",
-        choices=[period.value for period in BillingPeriod],
-        coerce=BillingPeriod,
-        default=BillingPeriod.MONTH,
-        validators=[InputRequired(message="Billing period is required.")],
-    )
-    billing_interval = IntegerField(
-        "Billing interval",
-        default=1,
-        validators=[
-            InputRequired(message="Billing interval is required."),
-            NumberRange(
-                min=1,
-                max=_SMALLINT_MAX,
-                message="Billing interval must be between 1 and 32,767.",
-            ),
-        ],
-    )
-    billing_date_offset = IntegerField(
-        "Access offset in days",
-        default=0,
-        validators=[
-            InputRequired(message="Access offset is required."),
-            NumberRange(
-                min=_SMALLINT_MIN,
-                max=_SMALLINT_MAX,
-                message="Access offset must be between -32,768 and 32,767.",
-            ),
-        ],
-    )
-    payment_method = SelectField(
-        "Payment method",
-        choices=[method.value for method in PaymentMethod],
-        coerce=PaymentMethod,
-        default=PaymentMethod.MBANK_MASTERCARD,
-        validators=[InputRequired(message="Payment method is required.")],
-    )
-    cost = DecimalField(
-        "Cost",
+    cost = CostField(
+        "Cost in €",
+        widget=TextInput(),
         places=2,
-        render_kw={"step": "0.01"},
         validators=[
-            InputRequired(message="Cost is required."),
+            InputRequired(message=_COST_MESSAGE),
             _validate_cost,
         ],
     )
-    image_url = URLField(
-        "Image URL",
-        filters=[_strip_optional],
+    start_date = DateField(
+        "First charge",
+        format="%Y-%m-%d",
+        default=_default_start_date,
+        validators=[InputRequired(message="Choose a date.")],
+    )
+    billing_interval = IntegerField(
+        "Repeats every",
+        widget=TextInput(),
+        default=1,
         validators=[
-            Optional(),
-            URL(require_tld=False, message="Image URL must be valid."),
-            Regexp(
-                r"^https?://\S+$",
-                flags=re.IGNORECASE,
-                message="Image URL must use HTTP or HTTPS.",
-            ),
+            InputRequired(message=_INTERVAL_MESSAGE),
+            NumberRange(min=1, max=_SMALLINT_MAX, message=_INTERVAL_MESSAGE),
         ],
+    )
+    billing_period = SelectField(
+        "Billing period",
+        choices=[SelectChoice(period.value, f"{period.value}s") for period in BillingPeriod],
+        coerce=BillingPeriod,
+        default=BillingPeriod.MONTH,
+        validators=[InputRequired(message="Choose a billing period.")],
+    )
+    billing_date_offset = IntegerField(
+        "Access offset",
+        widget=TextInput(),
+        default=0,
+        validators=[
+            InputRequired(message=_OFFSET_MESSAGE),
+            NumberRange(min=_SMALLINT_MIN, max=_SMALLINT_MAX, message=_OFFSET_MESSAGE),
+        ],
+    )
+    payment_method = SelectField(
+        "Paid with",
+        choices=[method.value for method in PaymentMethod],
+        coerce=PaymentMethod,
+        default=PaymentMethod.MBANK_MASTERCARD,
+        validators=[InputRequired(message="Choose a payment method.")],
     )
 
     def service_values(self) -> SubscriptionInput:
@@ -178,10 +172,10 @@ class SubscriptionForm(FlaskForm):
 
 
 class UpdateSubscriptionForm(SubscriptionForm):
-    active = SelectField(
+    active = RadioField(
         "Status",
         choices=[SelectChoice("true", "Active"), SelectChoice("false", "Cancelled")],
         coerce=_coerce_active,
         default=True,
-        validators=[InputRequired(message="Status is required.")],
+        validators=[InputRequired(message="Choose a status.")],
     )

@@ -1,81 +1,114 @@
-{% from "components/forms.html" import currency_field, field_label, form_field %}
-{% set details_locked = editor_mode == "edit" and status_form.active.data is sameas false %}
+{% from "components/forms.html" import choices, control, error, text_field %}
+{% from "components/icon.html" import icon %}
 
-<dialog
-  id="subscription-editor"
-  class="modal editor-modal"
-  aria-labelledby="editor-title"
-  aria-describedby="editor-description"
-  data-editor-mode="{{ editor_mode or '' }}"
-  data-editor-subscription-id="{{ editor_subscription.id if editor_subscription else '' }}"
-  data-auto-open="{{ 'true' if editor_mode else 'false' }}"
-  {% if editor_mode %}open{% endif %}
+{% set form = editor.form %}
+{% set focus = editor.focus %}
+{% if editor.subscription_id is none %}
+  {% set address = url_for("subscriptions.new_subscription") %}
+  {% set action = url_for("subscriptions.add_subscription") %}
+{% else %}
+  {% set address = url_for("subscriptions.get_subscription", subscription_id=editor.subscription_id) %}
+  {% set action = url_for("subscriptions.update_subscription_route", subscription_id=editor.subscription_id) %}
+{% endif %}
+
+<form
+  method="post"
+  action="{{ action }}"
+  novalidate
+  data-address="{{ address }}"
+  data-preview="{{ url_for('subscriptions.preview_subscription', id=editor.subscription_id) }}"
+  {% if editor.saved_as_cancelled %}data-saved-as-cancelled{% endif %}
 >
-  <div class="modal-box glass-panel relative flex max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-3xl flex-col overflow-hidden rounded-box p-0 sm:max-h-[calc(100dvh-3rem)] sm:w-[calc(100%-3rem)]">
-    <div class="flex items-start justify-between gap-4 border-b border-base-content/10 px-4 py-4 sm:px-6 sm:py-6">
-      <div>
-        <p id="editor-kicker" class="text-xs font-bold tracking-[0.17em] uppercase text-primary-ink">{{ "Edit subscription" if editor_mode == "edit" else "New subscription" }}</p>
-        <h2 id="editor-title" class="mt-1 text-xl font-semibold tracking-tight">{{ editor_subscription.service if editor_subscription else "Add subscription" }}</h2>
-        <p id="editor-description" class="mt-2 text-sm text-base-content/70">Keep the charge date anchored to the original payment.</p>
-      </div>
-      <button class="btn btn-ghost btn-square btn-sm shrink-0" type="button" aria-label="Close editor" data-close-editor>
-        <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"></path></svg>
-      </button>
-    </div>
-
-    <div class="overflow-y-auto overscroll-contain">
-      <form id="subscription-form" method="post" action="{{ url_for('subscriptions.update_subscription_route', subscription_id=editor_subscription.id) if editor_subscription else url_for('subscriptions.add_subscription') }}" data-add-url="{{ url_for('subscriptions.add_subscription') }}" novalidate>
-        <div class="space-y-4 p-4 sm:p-6">
-          {{ form.hidden_tag() }}
-          <div id="subscription-form-errors" class="alert alert-error text-sm {{ 'hidden' if not form.form_errors }}" role="alert" data-form-errors>
-            <svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v5M12 16h.01"></path></svg>
-            <ul class="space-y-1">{% for error in form.form_errors %}<li>{{ error }}</li>{% endfor %}</ul>
-          </div>
-
-          {{ form_field(form.service, maxlength=32, required=true, autocomplete="organization") }}
-          <div class="grid gap-4 sm:grid-cols-2">
-            {{ form_field(form.category, control="select", required=true, disabled=details_locked, data_cancelled_protected=true) }}
-            {{ form_field(status_form.active, control="select", wrapper_id="status-field", hidden=editor_mode != "edit", disabled=editor_mode != "edit") }}
-          </div>
-          <p id="cancelled-details-help" class="text-sm text-base-content/70 {{ 'hidden' if not details_locked }}">Select Active to edit the category, billing details, payment method, or cost.</p>
-          <div class="grid gap-4 sm:grid-cols-2">
-            {{ form_field(form.start_date, help_text="Use DD.MM.YYYY. This date stays as the recurrence anchor.", type="text", placeholder="DD.MM.YYYY", required=true, disabled=details_locked, data_cancelled_protected=true) }}
-            <div class="min-w-0">
-              {{ field_label("end-date-display", "End date") }}
-              <input id="end-date-display" class="input w-full bg-base-200/60 text-base-content/70" value="{{ editor_subscription.end_date.strftime('%d.%m.%Y') if details_locked and editor_subscription.end_date else '' }}" placeholder="Calculated when cancelled" disabled>
-              <p class="mt-2 text-xs leading-[1.45] text-base-content/70">Calculated when the subscription is cancelled.</p>
-            </div>
-          </div>
-          <fieldset>
-            <legend class="mb-4 text-sm font-semibold text-base-content/70">Billing schedule</legend>
-            <div class="grid gap-4 sm:grid-cols-3">
-              {{ form_field(form.billing_period, control="select", help_text="Period", label_hidden=true, required=true, aria_label=form.billing_period.label.text, disabled=details_locked, data_cancelled_protected=true) }}
-              {{ form_field(form.billing_interval, help_text="Interval", label_hidden=true, min=1, max=32767, required=true, inputmode="numeric", aria_label=form.billing_interval.label.text, disabled=details_locked, data_cancelled_protected=true) }}
-              {{ form_field(form.billing_date_offset, help_text="Access offset in days (+ later, − earlier)", label_hidden=true, min=-32768, max=32767, required=true, inputmode="numeric", aria_label=form.billing_date_offset.label.text, disabled=details_locked, data_cancelled_protected=true) }}
-            </div>
-          </fieldset>
-          <div class="grid gap-4 sm:grid-cols-2">
-            {{ form_field(form.payment_method, control="select", required=true, disabled=details_locked, data_cancelled_protected=true) }}
-            {{ currency_field(form.cost, disabled=details_locked, data_cancelled_protected=true) }}
-          </div>
-          {{ form_field(form.image_url, help_text="Optional logo or artwork shown beside the service name.", placeholder="https://", inputmode="url", autocomplete="url") }}
-        </div>
-        <div class="flex flex-col-reverse gap-4 border-t border-base-content/10 bg-base-100/35 px-4 py-4 sm:flex-row sm:justify-end sm:px-6">
-          <button class="btn btn-ghost rounded-box" type="button" data-close-editor>Cancel</button>
-          <button id="save-subscription" class="btn btn-primary rounded-box px-6" type="submit">{{ "Save changes" if editor_mode == "edit" else "Add subscription" }}</button>
-        </div>
-      </form>
-
-      <section id="destructive-section" class="border-t border-error/15 bg-error/5 px-4 py-4 sm:px-6 {{ 'hidden' if editor_mode != 'edit' }}" aria-labelledby="destructive-title">
-        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h3 id="destructive-title" class="text-sm font-semibold text-error-ink">Delete subscription</h3>
-            <p class="mt-1 text-xs leading-5 text-base-content/70">This permanently removes the record and cannot be undone.</p>
-          </div>
-          <button id="request-delete" class="btn btn-error btn-outline btn-sm shrink-0 rounded-box" type="button">Delete subscription</button>
-        </div>
-      </section>
-    </div>
+  {{ form.hidden_tag() }}
+  <div class="head">
+    <a class="plain" href="{{ url_for('subscriptions.index') }}" data-close>Close</a>
+    <h2 id="editor-title" tabindex="-1"{% if focus == "title" %} autofocus{% endif %}>{{ "New subscription" if editor.subscription_id is none else "Edit" }}</h2>
+    <button class="solid" id="save-subscription">Save</button>
   </div>
-  <form method="dialog" class="modal-backdrop"><button aria-label="Close editor">close</button></form>
-</dialog>
+
+  <div class="who">
+    {{ icon(editor.preview.letters, editor.icon) }}
+    <p aria-live="polite">
+      {% set icon_note = "link" if editor.icon else "letters" if editor.preview.letters else "empty" %}
+      {% for name, text in [
+        ("link", "Using your image link."),
+        ("failed", "That icon did not load, so letters are used."),
+        ("letters", "No image link, so it shows letters."),
+        ("empty", "Type a name to see its letters."),
+      ] %}
+        <span data-icon-note="{{ name }}"{% if name != icon_note %} hidden{% endif %}>{{ text }}</span>
+      {% endfor %}
+    </p>
+  </div>
+
+  <div class="fields">
+    {% for message in form.form_errors %}<p class="error">{{ message }}</p>{% endfor %}
+    {{ text_field(form.service, focus, autocomplete="off") }}
+    {{ text_field(form.image_url, focus, hint="To change it, enter an image link.", placeholder="https://", autocomplete="off", autocapitalize="off", spellcheck="false") }}
+
+    {% if editor.subscription_id is not none %}
+      <div class="group">
+        <div class="field">
+          <span id="status-label">Status</span>
+          <div class="segments" role="radiogroup" aria-labelledby="status-label">{{ choices(form.active, focus, "status") }}</div>
+          {{ error(form.active) }}
+        </div>
+        <div class="when-locked">
+          <div class="field"><span>End date</span><span class="value" data-end-date>{{ editor.preview.end_date or "" }}</span></div>
+          <p class="note">The details below are locked. Set the status to Active to change them.</p>
+        </div>
+      </div>
+    {% endif %}
+
+    <fieldset id="billing-details" aria-label="Billing details"{% if editor.locked %} disabled{% endif %}>
+      <div class="group">
+        <fieldset class="categories">
+          <legend>Category</legend>
+          <div class="segments">{{ choices(form.category, focus, "category") }}</div>
+          {{ error(form.category) }}
+        </fieldset>
+        {{ text_field(form.cost, focus, inputmode="decimal", placeholder="0.00", autocomplete="off") }}
+        {{ text_field(form.start_date, focus) }}
+        <div class="field">
+          <label for="billing_interval">{{ form.billing_interval.label.text }}</label>
+          <div class="pair">
+            {{ control(form.billing_interval, focus, inputmode="numeric", autocomplete="off") }}
+            {{ control(form.billing_period, focus, aria_label=form.billing_period.label.text) }}
+          </div>
+          {{ error(form.billing_interval) }}
+          {{ error(form.billing_period) }}
+        </div>
+        <div class="field">
+          <label for="billing_date_offset">{{ form.billing_date_offset.label.text }}</label>
+          <div class="pair">{{ control(form.billing_date_offset, focus, hint=true, autocomplete="off") }}<span>days</span></div>
+          <p class="hint" id="billing_date_offset-hint">Days from the charge until access renews. Use -7 for a week before.</p>
+          {{ error(form.billing_date_offset) }}
+        </div>
+        <div class="field when-open"><span>Next charges</span><span class="value" data-next-charges aria-live="polite">{{ editor.preview.next_charges or "" }}</span></div>
+      </div>
+      <div class="group">
+        <div class="field">
+          <label for="payment_method">{{ form.payment_method.label.text }}</label>
+          {{ control(form.payment_method, focus) }}
+          {{ error(form.payment_method) }}
+        </div>
+      </div>
+    </fieldset>
+    {% if editor.pending_values %}
+      <noscript>
+        {% for name, value in editor.pending_values.items() %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+      </noscript>
+    {% endif %}
+
+    {% if editor.subscription_id is not none %}
+      <div class="group">
+        <a class="delete" href="{{ address }}?delete=1" data-delete{% if editor.asks_to_delete %} hidden{% endif %}>Delete subscription</a>
+        <div id="delete-question"{% if not editor.asks_to_delete %} hidden{% endif %}>
+          <p>Delete {{ editor.saved_service }}? You can't undo this.</p>
+          <button class="yes" formaction="{{ url_for('subscriptions.remove_subscription', subscription_id=editor.subscription_id) }}">Delete</button>
+          <a class="no" href="{{ address }}" data-delete{% if focus == "keep" %} autofocus{% endif %}>Keep</a>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</form>

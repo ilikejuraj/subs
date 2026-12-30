@@ -1,5 +1,7 @@
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
+from datetime import date, datetime, time, tzinfo
+from typing import Self
 from unittest.mock import Mock
 
 import pytest
@@ -12,6 +14,7 @@ from subs.extensions import db
 from subs.models.subscription import Subscription
 from subs.repositories import subscription as subscription_repository
 from subs.services import calendar as calendar_service
+from subs.services import subscription as subscription_service
 
 TEST_PASSPHRASE = "correct horse battery staple"
 TEST_PASSPHRASE_HASH = generate_password_hash(TEST_PASSPHRASE, method="pbkdf2:sha256:1")
@@ -84,3 +87,16 @@ def authenticated_client(app: Flask, repository: Repository) -> FlaskClient:
     client = app.test_client()
     assert client.post("/login", data={"passphrase": TEST_PASSPHRASE}).status_code == 302
     return client
+
+
+@pytest.fixture
+def set_today(monkeypatch: pytest.MonkeyPatch) -> Callable[[date], None]:
+    def set_clock(day: date) -> None:
+        class Clock(datetime):
+            @classmethod
+            def now(cls, tz: tzinfo | None = None) -> Self:
+                return cls.combine(day, time(12), tz)
+
+        monkeypatch.setattr(subscription_service, "datetime", Clock)
+
+    return set_clock

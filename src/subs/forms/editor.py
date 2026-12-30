@@ -1,63 +1,92 @@
-"""Server-owned values for the subscription editor's form controls."""
+from collections.abc import Iterator
+from dataclasses import dataclass, replace
+from datetime import date
+from itertools import islice
+from typing import cast
 
-from typing import TypedDict
+from werkzeug.datastructures import MultiDict
+from wtforms import Field
 
-from subs.forms.subscription import UpdateSubscriptionForm
+from subs.formatting import format_day, initials
+from subs.forms.subscription import SubscriptionForm
 from subs.models.enums.billing_period import BillingPeriod
-from subs.models.enums.category import Category
-from subs.models.enums.payment_method import PaymentMethod
 from subs.models.subscription import Subscription
-
-CANCELLED_PROTECTED_FIELDS = (
-    "category",
-    "start_date",
-    "billing_period",
-    "billing_interval",
-    "billing_date_offset",
-    "payment_method",
-    "cost",
-)
+from subs.services.subscription import Schedule
 
 
-class EditorValues(TypedDict):
-    service: str
-    start_date: str
-    category: str
-    active: str
-    billing_period: str
-    billing_interval: str
-    billing_date_offset: str
-    payment_method: str
-    cost: str
-    image_url: str
+@dataclass(frozen=True)
+class EditorPreview:
+    """What the editor shows for the values typed so far. A part is None while its values are not valid."""
+
+    letters: str | None
+    next_charges: str | None
+    end_date: str | None
 
 
-class EditorSubscriptionPayload(TypedDict):
-    id: int
-    values: EditorValues
-    endDate: str
-    editorUrl: str
-    updateUrl: str
-    removeUrl: str
-
-
-def editor_values(subscription: Subscription | None = None) -> EditorValues:
-    form = UpdateSubscriptionForm(formdata=None, obj=subscription)
+def locked_values(subscription: Subscription) -> dict[str, str]:
+    """The saved values of the fields that cannot change while a subscription stays cancelled."""
     return {
-        "service": form.service.data or "",
-        "start_date": form.start_date.data.strftime(form.start_date.format[0]) if form.start_date.data else "",
-        "category": _required_selection(form.category.data, Category, "category").value,
-        "active": "true" if _required_selection(form.active.data, bool, "active") else "false",
-        "billing_period": _required_selection(form.billing_period.data, BillingPeriod, "billing_period").value,
-        "billing_interval": str(form.billing_interval.data) if form.billing_interval.data is not None else "",
-        "billing_date_offset": str(form.billing_date_offset.data) if form.billing_date_offset.data is not None else "",
-        "payment_method": _required_selection(form.payment_method.data, PaymentMethod, "payment_method").value,
-        "cost": f"{form.cost.data:.2f}" if form.cost.data is not None else "",
-        "image_url": form.image_url.data or "",
+        "category": subscription.category.value,
+        "start_date": subscription.start_date.isoformat(),
+        "billing_period": subscription.billing_period.value,
+        "billing_interval": str(subscription.billing_interval),
+        "billing_date_offset": str(subscription.billing_date_offset),
+        "payment_method": subscription.payment_method.value,
+        "cost": str(subscription.cost),
     }
 
 
-def _required_selection[T](value: object, selection_type: type[T], name: str) -> T:
-    if not isinstance(value, selection_type):
-        raise TypeError(f"Missing required editor selection: {name}")
-    return value
+def with_locked_values(formdata: MultiDict[str, str], subscription: Subscription) -> MultiDict[str, str]:
+    """Fill in the locked fields of a cancelled subscription, because browsers do not submit disabled fields."""
+    completed = formdata.copy()
+    if not subscription.active:
+        stays_cancelled = formdata.get("active") == "false"
+        for name, value in locked_values(subscription).items():
+            if stays_cancelled or name not in formdata:
+                completed[name] = value
+    return completed
+
+
+def preview_editor(form: SubscriptionForm, subscription: Subscription | None, today: date) -> EditorPreview:
+    schedule = None
+    if _all_valid(form.start_date, form.billing_period, form.billing_interval):
+        schedule = Schedule(
+            start_date=cast(date, form.start_date.data),
+            period=cast(BillingPeriod, form.billing_period.data),
+            interval=cast(int, form.billing_interval.data),
+            offset=0,
+        )
+
+    if subscription is not None and not subscription.active:
+        end_date = subscription.end_date
+    elif schedule and _all_valid(form.billing_date_offset):
+        end_date = _end_date(replace(schedule, offset=cast(int, form.billing_date_offset.data)), today)
+    else:
+        end_date = None
+
+    return EditorPreview(
+        letters=initials(form.service.data or "") or None,
+        next_charges=_next_charges(schedule.billing_dates(today)) if schedule else None,
+        end_date=f"{end_date.day} {end_date:%B %Y}" if end_date else None,
+    )
+
+
+def _all_valid(*fields: Field) -> bool:
+    return all(field.data is not None and not field.errors for field in fields)
+
+
+def _next_charges(days: Iterator[date]) -> str | None:
+    try:
+        charges = list(islice(days, 3))
+    except OverflowError, ValueError:  # past the year 9999
+        return None
+    if (charges[2] - charges[0]).days > 366:
+        return ", ".join(f"{format_day(day)} {day.year}" for day in charges[:2])
+    return ", ".join(format_day(day) for day in charges)
+
+
+def _end_date(schedule: Schedule, today: date) -> date | None:
+    try:
+        return schedule.end_date(today)
+    except OverflowError, ValueError:  # past the year 9999
+        return None
