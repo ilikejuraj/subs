@@ -47,7 +47,7 @@ The cost is one request each time the editor opens. I have not measured that in 
 
 While you type, the prototype shows the icon, the next charges, and the end date after you choose Cancelled. Python must stay the only place that knows the date and icon rules, so the browser asks the server.
 
-`GET /subscriptions/preview` takes the form's current values and returns JSON with the letters, up to three next charge dates, and the end date. If the subscription is already cancelled, the answer keeps its saved end date and does not calculate a new one, so the request also carries the subscription's ID. The icons pull request adds the icon and the header colors to the same answer. A value that is not valid yet returns `null` for its part, not an error. The route is owner-only, because routes are closed by default. The editor waits 200 ms after the last key before it asks.
+`GET /subscriptions/preview` takes the form's current values and returns JSON with the letters, up to three next charge dates, and the end date. If the subscription is already cancelled, the answer keeps its saved end date and does not calculate a new one, so the request also carries the subscription's ID. The icons pull request adds the icon and the header colors to the same answer. A lookup can take seconds, so only a second request with the header `Look-Up-Icon` starts one. A value that is not valid yet returns `null` for its part, not an error. The route is owner-only, because routes are closed by default. The editor waits 200 ms after the last key before it asks.
 
 This route is new since the spike and has not been tried.
 
