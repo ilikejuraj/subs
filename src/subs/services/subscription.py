@@ -1,6 +1,7 @@
 from collections.abc import Iterator
 from datetime import date, datetime, timedelta, tzinfo
 from decimal import Decimal
+from itertools import takewhile
 
 from dateutil.relativedelta import relativedelta
 from sqlalchemy.exc import IntegrityError
@@ -127,25 +128,16 @@ def _iter_access_events(
     billing_period: BillingPeriod,
     billing_interval: int,
     offset: int,
-    range_start: date,
-    as_of: date | None,
-    range_end: date | None = None,
+    as_of: date,
 ) -> Iterator[date]:
-    effective_start = max(range_start, as_of) if as_of is not None else range_start
-    if range_end is not None and effective_start > range_end:
-        return
-
     shift = timedelta(days=offset)
-    index = _first_renewal_index(start_date, billing_period, billing_interval, effective_start - shift)
-    # Only an explicit evaluation date can mark the initial payment as already paid.
+    index = _first_renewal_index(start_date, billing_period, billing_interval, as_of - shift)
+    # An initial payment on the evaluation date is already paid.
     if offset == 0 and start_date == as_of:
         index = max(index, 1)
 
     while True:
-        event = _renewal_at(start_date, billing_period, billing_interval, index) + shift
-        if range_end is not None and event > range_end:
-            return
-        yield event
+        yield _renewal_at(start_date, billing_period, billing_interval, index) + shift
         index += 1
 
 
@@ -156,7 +148,7 @@ def get_next_access_date(
     offset: int,
     as_of: date,
 ) -> date:
-    return next(_iter_access_events(start_date, billing_period, billing_interval, offset, as_of, as_of))
+    return next(_iter_access_events(start_date, billing_period, billing_interval, offset, as_of))
 
 
 def get_access_renewals(
@@ -164,13 +156,11 @@ def get_access_renewals(
     billing_period: BillingPeriod,
     billing_interval: int,
     offset: int,
-    range_start: date,
+    as_of: date,
     range_end: date,
-    as_of: date | None = None,
 ) -> list[date]:
-    return list(
-        _iter_access_events(start_date, billing_period, billing_interval, offset, range_start, as_of, range_end)
-    )
+    events = _iter_access_events(start_date, billing_period, billing_interval, offset, as_of)
+    return list(takewhile(lambda event: event <= range_end, events))
 
 
 def get_end_date(

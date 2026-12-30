@@ -15,7 +15,6 @@ def get_calendar_ics(as_of: date) -> bytes:
         get_all_subscriptions(),
         as_of,
         range_end,
-        as_of,
     )
 
     return calendar.to_ical()
@@ -23,9 +22,8 @@ def get_calendar_ics(as_of: date) -> bytes:
 
 def build_calendar(
     subscriptions: Iterable[Subscription],
-    range_start: date,
+    as_of: date,
     range_end: date,
-    as_of: date | None = None,
 ) -> Calendar:
     calendar = Calendar.new(
         name="Subscriptions",
@@ -40,16 +38,15 @@ def build_calendar(
                 subscription.billing_period,
                 subscription.billing_interval,
                 subscription.billing_date_offset,
-                range_start,
-                range_end,
                 as_of,
+                range_end,
             )
             for renewal in renewals:
                 calendar.add_component(_build_event(subscription, day=renewal))
         else:
             if subscription.end_date is None:
                 continue
-            if range_start <= subscription.end_date <= range_end:
+            if as_of <= subscription.end_date <= range_end:
                 calendar.add_component(
                     _build_event(
                         subscription,

@@ -1,4 +1,4 @@
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -22,7 +22,8 @@ from subs.services.subscription import (
     ],
 )
 def test_billing_periods_and_intervals(period: BillingPeriod, interval: int, expected: list[date]) -> None:
-    assert get_access_renewals(expected[0], period, interval, 0, expected[0], expected[-1]) == expected
+    day_before = expected[0] - timedelta(days=1)
+    assert get_access_renewals(expected[0], period, interval, 0, day_before, expected[-1]) == expected
 
 
 def test_month_end_anchor_clamps_without_drifting() -> None:
@@ -74,38 +75,31 @@ def test_cancellation_before_start_keeps_first_future_charge() -> None:
 
 
 def test_range_and_as_of_boundaries_are_inclusive() -> None:
-    assert get_access_renewals(
-        date(2026, 1, 1), BillingPeriod.MONTH, 1, 0, date(2026, 1, 1), date(2026, 4, 1), date(2026, 2, 1)
-    ) == [date(2026, 2, 1), date(2026, 3, 1), date(2026, 4, 1)]
+    assert get_access_renewals(date(2026, 1, 1), BillingPeriod.MONTH, 1, 0, date(2026, 2, 1), date(2026, 4, 1)) == [
+        date(2026, 2, 1),
+        date(2026, 3, 1),
+        date(2026, 4, 1),
+    ]
 
 
-def test_window_only_filters_events_selected_at_evaluation_date() -> None:
+def test_later_evaluation_date_only_drops_earlier_events() -> None:
     offset = 5
     as_of = date(2026, 9, 15)
     start = date(2026, 9, 15)
     end = date(2026, 12, 31)
-    events = get_access_renewals(start, BillingPeriod.MONTH, 1, offset, date(2026, 9, 1), end, as_of)
+    events = get_access_renewals(start, BillingPeriod.MONTH, 1, offset, as_of, end)
 
     assert events[0] == get_next_access_date(start, BillingPeriod.MONTH, 1, offset, as_of)
-    window_start = date(2026, 11, 1)
-    assert get_access_renewals(start, BillingPeriod.MONTH, 1, offset, window_start, end, as_of) == [
-        event for event in events if event >= window_start
-    ]
-
-
-def test_omitted_as_of_does_not_mark_initial_payment_as_paid() -> None:
-    range_start = date(2026, 9, 15)
-    assert get_access_renewals(date(2026, 9, 15), BillingPeriod.MONTH, 1, 0, range_start, date(2026, 10, 15)) == [
-        date(2026, 9, 15),
-        date(2026, 10, 15),
+    later = date(2026, 11, 1)
+    assert get_access_renewals(start, BillingPeriod.MONTH, 1, offset, later, end) == [
+        event for event in events if event >= later
     ]
 
 
 def test_access_window_without_events() -> None:
-    range_start = date(2026, 9, 16)
+    as_of = date(2026, 9, 16)
     range_end = date(2026, 10, 14)
-    as_of = None
-    assert get_access_renewals(date(2026, 9, 15), BillingPeriod.MONTH, 1, 0, range_start, range_end, as_of) == []
+    assert get_access_renewals(date(2026, 9, 15), BillingPeriod.MONTH, 1, 0, as_of, range_end) == []
 
 
 def test_local_today_respects_timezone_boundary() -> None:
