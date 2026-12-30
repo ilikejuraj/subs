@@ -40,6 +40,7 @@ class RowGroup:
 class MonthlyCharges:
     month: date
     by_category: dict[Category, Decimal]
+    count_by_category: dict[Category, int]
 
 
 @dataclass(frozen=True)
@@ -168,7 +169,8 @@ def _by_cost(rows: Iterable[SubscriptionRow]) -> tuple[SubscriptionRow, ...]:
 def _next_12_months(subscriptions: Iterable[Subscription], as_of: date) -> tuple[MonthlyCharges, ...]:
     first = _month_end(as_of) + timedelta(days=1)
     months = {
-        month: dict.fromkeys(Category, Decimal(0)) for month in (first + relativedelta(months=i) for i in range(12))
+        month: MonthlyCharges(month, dict.fromkeys(Category, Decimal(0)), dict.fromkeys(Category, 0))
+        for month in (first + relativedelta(months=i) for i in range(12))
     }
     after = first + relativedelta(months=12)
     for subscription in subscriptions:
@@ -176,10 +178,12 @@ def _next_12_months(subscriptions: Iterable[Subscription], as_of: date) -> tuple
         try:
             for day in takewhile(lambda day: day < after, get_schedule(subscription).billing_dates(as_of)):
                 if day >= first:
-                    months[day.replace(day=1)][subscription.category] += subscription.cost
+                    month = months[day.replace(day=1)]
+                    month.by_category[subscription.category] += subscription.cost
+                    month.count_by_category[subscription.category] += 1
         except OverflowError, ValueError:  # past the year 9999
             continue
-    return tuple(MonthlyCharges(month, by_category) for month, by_category in months.items())
+    return tuple(months.values())
 
 
 def _month_end(day: date) -> date:

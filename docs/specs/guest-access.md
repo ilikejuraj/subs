@@ -23,7 +23,7 @@ Two existing mechanisms do the work.
 This line is the only place that decides what a guest sees:
 
 ```python
-owner = _owner_view(data) if session.get("authenticated") else None
+owner = _owner_view(data) if is_owner() else None
 ```
 
 The template never receives a `Subscription` model or the `DashboardData` object. A template that asks for `row.cost` prints nothing, because public rows have no such field.
@@ -54,12 +54,14 @@ The real `PublicRow` also needs the schedule, the access date for the note, the 
 
 - Keep the path `POST /login`. The Vercel Firewall rate limit matches it.
 - `GET /login` renders the guest dashboard with the login form open. Redirects land there, and the navbar link works without JavaScript.
-- A wrong passphrase renders the same page with the error in the form.
+- A wrong passphrase redirects to `/login`, which shows the error in the form. The browser then has no page that would send the mistyped passphrase again.
 - Login and logout redirect to `/`.
+- Logout needs no CSRF token. The token of a page expires after an hour, and "Log out" must work on an older page. Another site can therefore log you out, and nothing else.
 
 ## Caching and search engines
 
-- Send `Cache-Control: no-store` on every response to a logged-in session, so the back button does not show amounts after logout. The spike checks the header. Nobody has checked the back button in Safari yet.
+- Send `Cache-Control: no-store` on every response, also to guests. Back then shows no amounts after a logout. It also does not restore the login form, which in Chromium still held the passphrase. [knowledge.md](../knowledge.md) says what each browser does.
+- Keep the login in its own cookie, not in the session. Only a login and a logout write that cookie. An answer that changes the session sends back everything that its request knew, so the answer to a slow save could bring a login back after the logout.
 - Send `X-Robots-Tag: noindex` on the dashboard. This is a default I chose, because the page is for friends and not for search results.
 
 ## Tests that must exist
@@ -78,7 +80,18 @@ Nine existing tests need changes. Some expect `/` to redirect, and others read t
 ## What guests can still work out
 
 - One known price reveals the approximate scale. If Netflix costs 13.99€ and is 9% of spending, the total is roughly 155€ a month. You accepted this. Whole percents keep it approximate.
+- A subscription that has not started yet shows its first charge, which is its start date.
+- One known price and the percents give the other prices within about ±12%. Somebody who saves the page after each change of the list gets closer. In a simulation it was about ±2% after 15 changes. You accepted this too.
+- A login cookie that was copied before the logout still works for up to 31 days after the login, because the server keeps no list of logins. A new `SECRET_KEY` ends every login at once.
 - The page now queries the database for every visitor. Today a visitor without a login never reaches the database.
+
+## What stays in the owner's browser after a logout
+
+Guest access protects against people on other machines. Somebody who holds the owner's unlocked device is not part of it. You accepted these limits:
+
+- Safari's engine keeps a picture of each page and shows it during a swipe back, so amounts are visible for a moment. This was seen in WebKit on a Mac, and not tried in the Safari app or on an iPhone. `no-store`, `Clear-Site-Data`, and hiding the page when it unloads did not help.
+- The browser can keep a sent form when JavaScript is off, or when the answer is not a page of the app, such as an error 500. Back and Reload can send it to the server again, and the developer tools show what was typed, also a passphrase.
+- The clipboard keeps a copied calendar link.
 
 ## Rejected
 

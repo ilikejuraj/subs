@@ -1,41 +1,68 @@
 {% extends "base.html" %}
+{% from "components/forms.html" import control, error %}
 {% from "components/icon.html" import icon %}
 
+{% macro facts(row, in_header) %}
+  {{ icon(row.letters, row.icon, row.icon_fills_tile) }}
+  <span class="name">{{ row.service }}</span>
+  <span class="category">
+    {%- if not in_header %}<i class="mark" data-category="{{ row.category }}"></i>{% endif -%}
+    {{ row.category }}{{ ", " ~ row.ending if row.ending }}
+    {% if row.access_note %}<span class="access">{{ row.access_note }}</span>{% endif %}
+  </span>
+{% endmacro %}
+
 {% macro subscription(row, in_header=false) %}
-  {% set amounts = owner.amounts[row.id] %}
-  {% set per_month = page.sort == "cost" and row.active and not in_header %}
-  <a
-    class="row{{ ' per-month' if per_month }}{{ ' off' if not row.active }}"
-    href="{{ url_for('subscriptions.get_subscription', subscription_id=row.id) }}"
-    data-subscription-id="{{ row.id }}"
-  >
-    {{ icon(row.letters, row.icon, row.icon_fills_tile) }}
-    <span class="name">{{ row.service }}</span>
-    <span class="category">
-      {%- if not in_header %}<i class="mark" data-category="{{ row.category }}"></i>{% endif -%}
-      {{ row.category }}{{ ", " ~ row.ending if row.ending }}
-      {% if row.access_note %}<span class="access">{{ row.access_note }}</span>{% endif %}
-    </span>
-    <span class="schedule">{{ amounts.charge ~ " " if per_month and row.schedule != "monthly" }}{{ row.schedule }}</span>
-    <span class="payment">{{ amounts.payment_method }}</span>
-    <span class="cost">{{ amounts.monthly if per_month else amounts.charge }}</span>
-  </a>
+  {% set by_cost = page.sort == "cost" and row.active and not in_header %}
+  {% if owner %}
+    {% set amounts = owner.amounts[row.id] %}
+    <a
+      class="row{{ ' per-month' if by_cost }}{{ ' off' if not row.active }}"
+      href="{{ url_for('subscriptions.get_subscription', subscription_id=row.id) }}"
+      data-subscription-id="{{ row.id }}"
+    >
+      {{ facts(row, in_header) }}
+      <span class="schedule">{{ amounts.charge ~ " " if by_cost and row.schedule != "monthly" }}{{ row.schedule }}</span>
+      <span class="payment">{{ amounts.payment_method }}</span>
+      <span class="cost">{{ amounts.monthly if by_cost else amounts.charge }}</span>
+    </a>
+  {% else %}
+    <div class="row{{ ' off' if not row.active }}">
+      {{ facts(row, in_header) }}
+      <span class="schedule">{{ page.percents[row.id] ~ "%" if by_cost else row.schedule }}</span>
+    </div>
+  {% endif %}
 {% endmacro %}
 
 {% block actions %}
-  <a class="tool" href="{{ owner.calendar_feed_url }}" aria-label="Copy calendar link" title="Copy calendar link" data-copy>
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h5M8 3v4m8-4v4M4 10.5h16"/><path d="m16.6 15.2 1-1a2.1 2.1 0 0 1 3 3l-1 1m-2.2 2.2-1 1a2.1 2.1 0 0 1-3-3l1-1m1.4 1.4 2.4-2.4"/></svg>
-  </a>
-  <form method="post" action="{{ url_for('auth.logout') }}">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <button class="tool" aria-label="Log out" title="Log out">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4m5-4 4-4-4-4m4 4H9.5"/></svg>
-    </button>
-  </form>
-  <a class="solid" href="{{ url_for('subscriptions.new_subscription') }}">Add</a>
+  {% if owner %}
+    <a class="tool" href="{{ owner.calendar_feed_url }}" aria-label="Copy calendar link" title="Copy calendar link" data-copy>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h5M8 3v4m8-4v4M4 10.5h16"/><path d="m16.6 15.2 1-1a2.1 2.1 0 0 1 3 3l-1 1m-2.2 2.2-1 1a2.1 2.1 0 0 1-3-3l1-1m1.4 1.4 2.4-2.4"/></svg>
+    </a>
+    <form method="post" action="{{ url_for('auth.logout') }}">
+      <button class="tool" aria-label="Log out" title="Log out">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4m5-4 4-4-4-4m4 4H9.5"/></svg>
+      </button>
+    </form>
+    <a class="solid" href="{{ url_for('subscriptions.new_subscription') }}">Add</a>
+  {% else %}
+    <a class="plain" href="{{ url_for('auth.login') }}" data-open-login{% if login_open %} hidden{% endif %}>Log in</a>
+    <a class="plain" href="{{ url_for('subscriptions.index') }}" data-cancel-login{% if not login_open %} hidden{% endif %}>Cancel</a>
+  {% endif %}
 {% endblock %}
 
 {% block header %}
+  {% if not owner %}
+    <form class="login" method="post" action="{{ url_for('auth.login') }}" novalidate{% if not login_open %} hidden{% endif %}>
+      {{ login_form.hidden_tag() }}
+      <label for="passphrase">Passphrase</label>
+      <div>
+        {{ control(login_form.passphrase, focus="passphrase" if login_open, autocomplete="current-password") }}
+        <button class="solid">Log in</button>
+      </div>
+      {{ error(login_form.passphrase) }}
+    </form>
+  {% endif %}
   {% if page.next_charge %}
     <h1><b>{{ page.next_charge.countdown }}</b> <span>{{ page.next_charge.day }}</span></h1>
     <div class="grid">
@@ -45,15 +72,20 @@
     </div>
   {% else %}
     <h1><b>Nothing due</b></h1>
-    <p class="none">Add a subscription to see its next charge here.</p>
+    <p class="none">{{ "Add a subscription to see its next charge here." if owner else "There is no active subscription." }}</p>
   {% endif %}
 {% endblock %}
 
 {% block body %}
   <main class="wrap agenda">
     <div class="sum">
-      <b>{{ owner.monthly_total }} a month</b>
-      <span>{{ owner.yearly_total }} a year</span>
+      {% if owner %}
+        <b>{{ owner.monthly_total }} a month</b>
+        <span>{{ owner.yearly_total }} a year</span>
+      {% else %}
+        <b>{{ page.active_count }} active</b>
+        <span>{{ page.cancelled_count }} cancelled</span>
+      {% endif %}
     </div>
     <div class="sort" role="group" aria-label="Sort by">
       {% for sort, label in [("date", "Date"), ("cost", "Cost"), ("name", "Name")] %}
@@ -64,7 +96,7 @@
     <div class="list">
       {% for group in page.groups %}
         <section>
-          <h2>{{ group.title }}{% if group.title in owner.group_totals %} <span>{{ owner.group_totals[group.title] }}</span>{% endif %}</h2>
+          <h2>{{ "Share of cost" if group.title == "Cost per month" and not owner else group.title }}{% if owner and group.title in owner.group_totals %} <span>{{ owner.group_totals[group.title] }}</span>{% endif %}</h2>
           <ol>
             {% for day in group.days %}
               <li class="day{{ ' off' if not day.rows|selectattr('active')|first }}">
@@ -79,21 +111,23 @@
       {% endfor %}
     </div>
 
-    {% if page.categories %}
+    {% if page.active_count %}
       <div class="side">
+        {% if page.categories %}
+          <section>
+            <h2>{{ "Each month by category" if owner else "Spending by category" }}</h2>
+            <div class="stack" aria-hidden="true">{% for category in page.categories %}<i data-category="{{ category.name }}" style="flex: {{ category.percent }}"></i>{% endfor %}</div>
+            <ul class="shares">
+              {% for category in page.categories %}
+                <li><i class="mark" data-category="{{ category.name }}"></i><span>{{ category.name }}</span><span>{{ category.percent }}%</span>{% if owner %}<span>{{ owner.category_totals[category.name] }}</span>{% endif %}</li>
+              {% endfor %}
+            </ul>
+          </section>
+        {% endif %}
         <section>
-          <h2>Each month by category</h2>
-          <div class="stack" aria-hidden="true">{% for category in page.categories %}<i data-category="{{ category.name }}" style="flex: {{ category.percent }}"></i>{% endfor %}</div>
-          <ul class="shares">
-            {% for category in page.categories %}
-              <li><i class="mark" data-category="{{ category.name }}"></i><span>{{ category.name }}</span><span>{{ category.percent }}%</span><span>{{ owner.category_totals[category.name] }}</span></li>
-            {% endfor %}
-          </ul>
-        </section>
-        <section>
-          <h2>Next 12 months</h2>
+          <h2>{{ "Next 12 months" if owner else "Charges by month" }}</h2>
           <ol class="months">
-            {% for month in owner.months %}
+            {% for month in (owner or page).months %}
               <li><span>{{ month.name }}</span><span class="bar" style="width: {{ month.percent_of_highest|round(2) }}%">{% for category, share in month.shares.items() %}<i data-category="{{ category }}" style="flex: {{ share|round(4) }}"></i>{% endfor %}</span><span>{{ month.total }}</span></li>
             {% endfor %}
           </ol>
@@ -102,7 +136,9 @@
     {% endif %}
   </main>
 
-  <dialog id="subscription-editor" aria-labelledby="editor-title"{% if editor %} open{% endif %}>
-    {% if editor %}{% include "subscriptions/editor.html" %}{% endif %}
-  </dialog>
+  {% if owner %}
+    <dialog id="subscription-editor" aria-labelledby="editor-title"{% if editor %} open{% endif %}>
+      {% if editor %}{% include "subscriptions/editor.html" %}{% endif %}
+    </dialog>
+  {% endif %}
 {% endblock %}

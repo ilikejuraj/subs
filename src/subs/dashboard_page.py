@@ -1,7 +1,7 @@
 """Builds everything the Subs page shows. Public facts go into Page, and private ones into OwnerView."""
 
 import math
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import asdict, dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
@@ -12,14 +12,16 @@ from typing import Any
 from flask import current_app, flash, render_template, url_for
 
 from subs.formatting import format_day, format_eur, initials
+from subs.forms.auth import LoginForm
 from subs.forms.editor import EditorPreview, locked_values, preview_editor
 from subs.forms.subscription import SubscriptionForm, UpdateSubscriptionForm
+from subs.login import is_owner
 from subs.models.enums.billing_period import BillingPeriod
+from subs.models.enums.category import Category
 from subs.models.subscription import Subscription
 from subs.repositories import subscription as subscription_repository
 from subs.services.dashboard import (
     DashboardData,
-    MonthlyCharges,
     RowGroup,
     SubscriptionRow,
     build_dashboard_data,
@@ -81,11 +83,23 @@ class CategoryShare:
 
 
 @dataclass(frozen=True)
+class MonthBar:
+    name: str
+    total: str
+    percent_of_highest: float
+    shares: dict[str, float]
+
+
+@dataclass(frozen=True)
 class Page:
     next_charge: NextCharge | None
     sort: str
     groups: tuple[Group, ...]
+    active_count: int
+    cancelled_count: int
+    percents: dict[int, int]
     categories: tuple[CategoryShare, ...]
+    months: tuple[MonthBar, ...]
     icons: dict[int, str]
 
 
@@ -97,21 +111,13 @@ class Amounts:
 
 
 @dataclass(frozen=True)
-class MonthTotal:
-    name: str
-    total: str
-    percent_of_highest: float
-    shares: dict[str, float]
-
-
-@dataclass(frozen=True)
 class OwnerView:
     monthly_total: str
     yearly_total: str
     amounts: dict[int, Amounts]
     group_totals: dict[str, str]
     category_totals: dict[str, str]
-    months: tuple[MonthTotal, ...]
+    months: tuple[MonthBar, ...]
     calendar_feed_url: str
 
 
@@ -128,7 +134,9 @@ class EditorView:
     asks_to_delete: bool = False
 
 
-def render_dashboard(*, sort: str | None = None, editor: EditorView | None = None) -> str:
+def render_dashboard(
+    *, sort: str | None = None, editor: EditorView | None = None, login_form: LoginForm | None = None
+) -> str:
     today = local_today(current_app.config["TIMEZONE"])
     data = build_dashboard_data(subscription_repository.get_all_subscriptions(), today)
     match sort:
@@ -142,8 +150,10 @@ def render_dashboard(*, sort: str | None = None, editor: EditorView | None = Non
     return render_template(
         "subscriptions/dashboard.html",
         page=_page(data, sort, groups, today),
-        owner=_owner_view(data, groups),
+        owner=_owner_view(data, groups) if is_owner() else None,
         editor=editor,
+        login_form=login_form or LoginForm(),
+        login_open=login_form is not None,
     )
 
 
@@ -199,10 +209,16 @@ def _page(data: DashboardData, sort: str, groups: list[RowGroup], today: date) -
         next_charge=_next_charge(data.next_charge, today),
         sort=sort,
         groups=tuple(Group(group.title, tuple(_days(group, sort, today))) for group in groups),
+        active_count=len(data.active_rows),
+        cancelled_count=len(data.rows) - len(data.active_rows),
+        percents={
+            row.subscription.id: _whole_percent(row.cost.yearly / (data.yearly_spend or 1)) for row in data.active_rows
+        },
         categories=tuple(
             CategoryShare(category.value, _whole_percent(cost.yearly / data.yearly_spend))
             for category, cost in data.category_spending.items()
         ),
+        months=_month_bars([(month.month, month.count_by_category) for month in data.months], str),
         icons={row.subscription.id: row.subscription.icon for row in data.rows if row.subscription.icon},
     )
 
@@ -296,22 +312,24 @@ def _owner_view(data: DashboardData, groups: list[RowGroup]) -> OwnerView:
         },
         group_totals={group.title: format_eur(group.total) for group in groups if group.total},
         category_totals={category.value: format_eur(cost.monthly) for category, cost in data.category_spending.items()},
-        months=_month_totals(data.months),
+        months=_month_bars([(month.month, month.by_category) for month in data.months], format_eur),
         calendar_feed_url=url_for("calendar.ical", token=current_app.config["CALENDAR_FEED_TOKEN"], _external=True),
     )
 
 
-def _month_totals(months: tuple[MonthlyCharges, ...]) -> tuple[MonthTotal, ...]:
-    totals = [sum(month.by_category.values(), Decimal(0)) for month in months]
+def _month_bars(
+    months: list[tuple[date, Mapping[Category, Decimal | int]]], show: Callable[[Decimal], str]
+) -> tuple[MonthBar, ...]:
+    totals = [sum(map(Decimal, by_category.values()), Decimal(0)) for _, by_category in months]
     highest = max(totals) or Decimal(1)
     return tuple(
-        MonthTotal(
-            name=f"{month.month:%b}",
-            total=format_eur(total),
+        MonthBar(
+            name=f"{month:%b}",
+            total=show(total),
             percent_of_highest=float(100 * total / highest),
-            shares={category.value: float(cost / total) for category, cost in month.by_category.items() if cost},
+            shares={category.value: float(part / total) for category, part in by_category.items() if part},
         )
-        for month, total in zip(months, totals, strict=True)
+        for (month, by_category), total in zip(months, totals, strict=True)
     )
 
 

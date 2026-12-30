@@ -14,7 +14,7 @@ The one page shows the next charge in its header, every subscription with its ne
 
 ## How to get to it (user POV)
 
-- Log in, or open `/`.
+- Log in, and open `/`. [Guests and login](./auth.md) covers the same page without a login.
 
 ## Driving it with control-subs
 
@@ -34,7 +34,7 @@ Preconditions:
 - **Next 12 months.** Run `$S proof page-months`. The list starts with the next calendar month. A month costs 32.90€, 10.00€ more when Course Platform falls on three days in it, and 120.00€ more in March. Compare a month with `$S feed`: Netflix and Course Platform have no access offset, so their events are their charges. Do not use the last month, because the feed ends 12 months from today.
 - **Layouts.** Run `$S resize 402 874` and `$S proof page-iphone`, `$S resize 834 1194` and `$S proof page-ipad`, then `$S resize 1440 1100`. Below 760 px everything is one column. From 760 px the costs are beside the list, and from 1240 px each subscription is one line that also shows the payment method.
 - **Dark mode.** Run `$S theme dark`, then `$S proof page-dark`. The header is near-white on a black page. Return with `$S theme light`.
-- **Empty state.** Needs `launch --empty`. Run `$S check --role heading --name "Nothing due"` and `$S check --text "Add a subscription to see its next charge here."`. Run `$S check --css .side --absent`: no category or month is listed. Run `$S proof page-empty`.
+- **Empty state.** Needs `launch --empty`. Run `$S check --role heading --name "Nothing due"` and `$S check --text "Add a subscription to see its next charge here."`. Run `$S check --css .side --absent`: no category or month is listed. Run `$S proof page-empty`. Then run `$S click --role button --name "Log out"` and `$S check --text "There is no active subscription."`: a guest cannot add one.
 
 ## Gotchas
 

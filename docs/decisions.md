@@ -45,6 +45,7 @@ Say so if you disagree with any of these.
 - Subs stays single-user, and the backend stays Flask.
 - The passphrase stays the only login, and it moves into the navbar.
 - Guests see everything except amounts and payment methods. Chart proportions and cost order may stay visible, even though they hint at prices.
+- Guest access protects against people on other machines. What stays in the owner's own browser after a logout does not hold up a release. [guest-access.md](specs/guest-access.md) lists it.
 - The frontend becomes TypeScript. Code that the new UI replaces is not converted.
 - Tailwind and daisyUI go.
 - iPhone comes first, then iPad, then MacBook.

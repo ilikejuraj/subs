@@ -33,7 +33,8 @@ Requests flow through `blueprints` → `forms` → `services` → `repositories`
 
 - **Forms** own input validation. `service_values()` returns a `SubscriptionInput`, the typed kwargs of `create_subscription`/`update_subscription`, so a new subscription field must be added to that type in `services/subscription.py` and to the form.
 - **Services** own business rules and the transaction. Repository functions only add, delete, or query; `_commit()` in `services/subscription.py` commits and translates `IntegrityError` into domain errors. Routes turn those errors into form field errors and re-render with a 422.
-- **Auth** is an app-wide `before_request` in `src/subs/__init__.py`. Every endpoint requires a session unless it is listed in `public_endpoints`. The calendar feed is public but guarded by the token in its URL.
+- **Auth** is an app-wide `before_request` in `src/subs/__init__.py`. Every endpoint requires a login unless it is listed in `public_endpoints`. The calendar feed is public but guarded by the token in its URL. `/` is public and shows guests the page without private values. `/login` is the same page with the login form open. Every response is `no-store`, so after logging out, Back shows neither amounts nor a login form that still holds the passphrase.
+- **The login is not in the session.** It has its own signed cookie, which only a login and a logout write. A response that changes the session sends back everything that its request knew, so the answer to a slow save would undo a logout. `is_owner` in `login.py` reads the cookie. Ask it, and never store a login anywhere else.
 
 ### Dates and recurrence
 
@@ -61,8 +62,11 @@ Normalized monthly/yearly costs are exact `Fraction`s; rounding happens only on 
 ### Frontend
 
 - There is one main page. `/`, `/subscriptions/add` and `/subscriptions/<id>` all render `dashboard.html`, the last two with the editor open. `dashboard_page.py` is the only module that builds it. It passes the template three view objects and never a model: `page` holds what anyone may see, `owner` holds amounts, payment methods and the calendar link, and `editor` holds the open form.
+- `owner` is `None` for a guest, and one line in `render_dashboard` decides that. `page` must not hold a start date, the text of the icon field, or a number calculated from a cost, except a whole percent. The width of a bar is such a number too, so guests get bars of the number of charges.
 - Python computes every date, sum, share, group and letter. The page works without JavaScript, so sorting is a link, and the delete question is `?delete=1`.
 - `assets/editor.ts` fetches the editor's page on `pointerdown` and moves its form into the dialog, with the History API for the address. While you type, it asks `GET /subscriptions/preview` for the letters, the next charges and the end date. That answers at once. The icon can take seconds, so a second request with `look_up_icon` asks for it, only after the name or the icon field changed. Never send the cost or the payment method there, because query strings end up in logs.
+- `assets/login.ts` opens the login form in place, because an iPhone shows the keyboard only when the focus follows a tap. It gets a new CSRF token before it sends the form, because the tab can be older than its token.
+- `assets/main.ts` calls `history.replaceState` on every page, so that Back does not send a rejected form again after a logout. `POST /login` answers a wrong passphrase with a redirect for the same reason. `docs/knowledge.md` says what each browser does.
 - The scripts find elements by `data-*` attributes and ids in the templates. TypeScript is strict, without casts.
 - `assets/app.css` is plain CSS. One rule near its end gives every control its hover, pressed and focus look from `--base` and `--tint`. The header, the editor and notifications take their colors from `--day` and its three companions, which come from the logo through `[data-logo]`.
 - `assets.py` picks asset URLs by `APP_ENV`: the Vite dev server in development, none in test, and fixed `/assets/main.js` and `/assets/main.css` in production. Vite is configured to emit those unhashed names, and there is no manifest. Flask has no static folder; Vercel serves `public/`.
@@ -73,6 +77,7 @@ Tests do not need a database. The `repository` fixture in `tests/conftest.py` mo
 
 - Call repository functions through the module (`subscription_repository.x()`). A name imported directly must also be patched separately, as is done for `services/calendar.py`. New repository functions need a patch too.
 - The tests have no network. A test that tries to reach another host fails. `tests/test_icons.py` runs the real lookup against a server on `127.0.0.1`.
+- `tests/test_guest_access.py` changes every private value and expects the same page for guests. It also tries every route in `app.url_map` without a login, so new routes are covered.
 - Queries and constraints are not covered by the test suite. CI only checks that migrations apply and match the models. Use the `verify-subs` skill to exercise the app against a real database.
 
 ## Migrations

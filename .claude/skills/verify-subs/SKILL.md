@@ -23,7 +23,7 @@ $S launch           # migrated and seeded
 $S launch --empty   # migrated, no subscriptions
 ```
 
-`launch` returns only when the app is usable: database created, all migrations applied, data seeded, Flask, Vite and headless Chromium answering, and the login page loaded. It prints `ready: http://localhost:<port>`, the passphrase, and the evidence directory. If it fails, it stops what it started and prints the failing log. The first run also downloads Chromium to Playwright's user cache.
+`launch` returns only when the app is usable: database created, all migrations applied, data seeded, Flask, Vite and headless Chromium answering, and the login form loaded. It prints `ready: http://localhost:<port>`, the passphrase, and the evidence directory. If it fails, it stops what it started and prints the failing log. The first run also downloads Chromium to Playwright's user cache.
 
 - Flask runs without a reloader. After changing Python, templates or migrations, run `cleanup` and `launch` again. Vite serves JS and CSS changes live; reload with `goto`.
 - One instance per checkout. A second `launch` is refused, so do not drive an instance another agent is using. Separate worktrees can run at the same time, and a developer's own servers on 5000 and 5173 do not conflict.
@@ -53,6 +53,7 @@ Page state persists between commands. Each command exits 1 on failure and prints
 
 ```bash
 $S login                                                  # through the real login form
+$S end-session                                            # log out in a second tab; this page stays open
 $S goto /                                                 # also: back, forward, reload, press Escape
 $S check --text '44.57€ a month'                          # or --absent, --disabled, --value V
 $S click --role link --name Netflix --loose               # exact name or text unless --loose
@@ -95,7 +96,7 @@ A proof must:
 
 Flask looks up icons at jsDelivr, Simple Icons and Google. Saving a new name or icon therefore uses the network. Without it, the save still works and the page shows letters. A step that needs the network says so.
 
-Not covered here: Safari, touch, a copy that the browser blocks (every command grants the clipboard permission), production asset URLs, secure cookies, the Vercel build, and the Vercel Firewall login limit. Report those as unverified.
+Not covered here: Safari, touch, the Back button over HTTPS, a copy that the browser blocks (every command grants the clipboard permission), production asset URLs, secure cookies, the Vercel build, and the Vercel Firewall login limit. Report those as unverified.
 
 ## Cleanup
 

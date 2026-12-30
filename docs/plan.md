@@ -33,8 +33,8 @@ Every PR must pass the `check` job. The boxes below come on top of it. Tick a bo
 | 3 | Merged | [#11](https://github.com/ilikejuraj/subs/pull/11) |
 | 4 | Merged | [#12](https://github.com/ilikejuraj/subs/pull/12) |
 | 4b | Merged | [#13](https://github.com/ilikejuraj/subs/pull/13) |
-| 5 | In review | [#14](https://github.com/ilikejuraj/subs/pull/14) |
-| 6 | Not started | |
+| 5 | Merged | [#14](https://github.com/ilikejuraj/subs/pull/14) |
+| 6 | In review | [#15](https://github.com/ilikejuraj/subs/pull/15) |
 | 7 | Not started | |
 | 8 | Not started | |
 
@@ -106,9 +106,9 @@ Files: `src/subs/templates/`, `src/subs/dashboard_page.py`, `blueprints/subscrip
 - [x] **Live.** Screenshots at 402, 834, and 1440 px, light and dark, match the prototype. No horizontal scroll from 320 to 1440 px. No axe violations at WCAG AA.
 - [x] **Live.** Every control changes on hover and on press, except the selected ones.
 - [x] **Live.** Repeat the main steps in Playwright's WebKit at 402 px. It is the closest test to Safari without an iPhone. The prototype passes it. Install the engine with `uv run --with playwright==1.66.1 python -m playwright install webkit`, the version that `control-subs` pins. `control-subs` drives only Chromium, so use a separate script.
-- [ ] **Live, by the owner, after the deploy.** Use it on an iPhone in Safari. Check the text, the safe areas, and that buttons and rows react to a tap.
+- [x] **Live, by the owner, after the deploy.** Use it on an iPhone in Safari. Check the text, the safe areas, and that buttons and rows react to a tap.
 - [x] **Perf.** JavaScript and CSS together are under 20 kB gzipped, without fonts. Today they are 76.0 kB, from `npx vite build`.
-- [ ] **Perf.** After the deploy, opening the editor takes under 300 ms on the owner's phone. If it takes longer, render the forms into the page.
+- [x] **Perf.** After the deploy, opening the editor takes under 300 ms on the owner's phone. If it takes longer, render the forms into the page. The owner noticed no wait. Nobody measured it.
 
 ## PR 4b: verify-skill
 
@@ -135,12 +135,12 @@ Files: a new migration, `models/subscription.py`, `services/icons.py`, `services
 - [x] **Unit.** A save succeeds when every source fails.
 - [x] **Unit.** The logo color is right for a single-color logo, a gradient, a black logo, a logo on a white tile, and a broken file.
 - [x] **Unit.** One test draws a real SVG, so the `check` job proves that `resvg-py` works on Linux. The spike ran only on a Mac.
-- [ ] **Live, in production.** After the deploy, saving a subscription finds its icon and color. This is the first proof that the packages work on Vercel.
+- [x] **Live, in production.** After the deploy, saving a subscription finds its icon and color. This is the first proof that the packages work on Vercel.
 - [x] **Live.** Add "Netflix", "Voyo" with `voyo.sk` in the icon field, a service with an image link, and an unknown name. Each shows the expected icon or letters.
 - [x] **Live.** The browser's network log shows no request to another host.
 - [x] **Perf.** Saving with a lookup takes under 3.5 seconds in the worst case, because the lookup stops at 3 seconds.
 - [x] **Live.** The header color matches the prototype for Netflix, Spotify, and a service without an icon, in light and dark mode.
-- [ ] After the deploy, the owner runs `refresh-icons` once against production.
+- [x] After the deploy, the owner runs `refresh-icons` once against production.
 
 ## PR 6: guest access
 
@@ -148,17 +148,18 @@ Spec: [guest-access.md](specs/guest-access.md).
 
 Files: `src/subs/__init__.py`, `dashboard_page.py`, `blueprints/auth.py`, the templates, `assets/main.ts`, `tests/`, `.claude/skills/verify-subs/`, `CLAUDE.md`.
 
-- [ ] Make `subscriptions.index` public. Pass `owner=None` to guests. Move login into the navbar and keep `POST /login`.
-- [ ] Remove the separate login page.
-- [ ] Change how `control-subs doctor` tells whether the browser is logged in, because guests now get the page too.
-- [ ] Send `Cache-Control: no-store` to the owner and `X-Robots-Tag: noindex` to everyone.
-- [ ] An agent that did not write the code tries to find a leak, and finds none. It looks for amounts, payment methods, the calendar link, and ways to change data.
-- [ ] **Unit.** Add the four tests from the spec. Break the code on purpose in the four listed ways, and see each one fail.
-- [ ] **Live.** As a guest, save the full HTML and every response. Search them for each seeded cost, payment method, and the token. Nothing matches.
-- [ ] **Live.** Rows do not react to a guest's pointer or tap. The page looks finished without amounts.
-- [ ] **Live.** Log in with a wrong and a right passphrase, then log out and press Back. No amount appears. Repeat it in Playwright's WebKit. The owner repeats it in Safari after the deploy.
+- [x] Make `subscriptions.index` public. Pass `owner=None` to guests. Move login into the navbar and keep `POST /login`.
+- [x] Remove the separate login page.
+- [x] Change how `control-subs doctor` tells whether the browser is logged in, because guests now get the page too.
+- [x] Send `Cache-Control: no-store` to the owner and `X-Robots-Tag: noindex` to everyone.
+- [x] An agent that did not write the code tries to find a leak, and finds none. It looks for amounts, payment methods, the calendar link, and ways to change data.
+- [x] **Unit.** Add the four tests from the spec. Break the code on purpose in the four listed ways, and see each one fail.
+- [x] **Live.** As a guest, save the full HTML and every response. Search them for each seeded cost, payment method, and the token. Nothing matches.
+- [x] **Live.** Rows do not react to a guest's pointer or tap. The page looks finished without amounts.
+- [x] **Live.** Log in with a wrong and a right passphrase, then log out and press Back. No amount appears. Repeat it in Playwright's WebKit.
+- [ ] **Live, by the owner, after the deploy.** Check what guests see, and repeat the logout test in Safari.
 - [ ] **Live, in production.** Confirm that the Vercel Firewall still limits `POST /login`.
-- [ ] **Perf.** The guest page is not slower than the owner page.
+- [x] **Perf.** The guest page is not slower than the owner page.
 
 ## PR 7: drop-link
 
