@@ -26,6 +26,7 @@ from subs.services.dashboard import (
     group_by_date,
     group_by_name,
 )
+from subs.services.icons import LogoColors, logo_colors
 from subs.services.subscription import local_today
 
 _EVERY = {
@@ -44,6 +45,7 @@ class PublicRow:
     active: bool
     letters: str
     icon: str | None
+    icon_fills_tile: bool
     schedule: str
     ending: str | None
     access_note: str | None
@@ -67,6 +69,7 @@ class Group:
 class NextCharge:
     countdown: str
     day: str
+    colors: LogoColors | None
     rows: tuple[PublicRow, ...]
 
 
@@ -147,7 +150,7 @@ def add_editor(form: SubscriptionForm) -> EditorView:
     return EditorView(
         form=form,
         preview=preview_editor(form, None, local_today(current_app.config["TIMEZONE"])),
-        icon=_valid_icon(form),
+        icon=None,
         focus=next(iter(form.errors), None) or "title",
     )
 
@@ -161,7 +164,7 @@ def edit_editor(
     return EditorView(
         form=form,
         preview=preview_editor(form, subscription, local_today(current_app.config["TIMEZONE"])),
-        icon=_valid_icon(form),
+        icon=subscription.icon,
         focus="keep" if asks_to_delete else next(editable_errors, None) or "title",
         subscription_id=subscription.id,
         saved_service=subscription.service,
@@ -174,10 +177,6 @@ def edit_editor(
         ),
         asks_to_delete=asks_to_delete,
     )
-
-
-def _valid_icon(form: SubscriptionForm) -> str | None:
-    return None if form.image_url.errors else form.image_url.data
 
 
 def _page(data: DashboardData, sort: str, groups: list[RowGroup], today: date) -> Page:
@@ -197,9 +196,11 @@ def _next_charge(rows: tuple[SubscriptionRow, ...], today: date) -> NextCharge |
         return None
     day = rows[0].event_date
     wait = (day - today).days
+    color = rows[0].subscription.icon_color
     return NextCharge(
         countdown={0: "Today", 1: "Tomorrow"}.get(wait, f"In {wait} days"),
         day=f"{day:%A} {day.day} {day:%B}",
+        colors=logo_colors(color) if color else None,
         rows=tuple(_public_row(row, "date", today) for row in rows),
     )
 
@@ -251,7 +252,8 @@ def _public_row(row: SubscriptionRow, sort: str, today: date) -> PublicRow:
         category=subscription.category.value,
         active=subscription.active,
         letters=initials(subscription.service),
-        icon=subscription.image_url,
+        icon=subscription.icon,
+        icon_fills_tile=subscription.image_url is not None,
         schedule=_schedule_words(subscription),
         ending=ending,
         access_note=access_note,

@@ -16,7 +16,7 @@ from flask.testing import FlaskClient
 from PIL import Image, ImageDraw
 
 from subs.services import icons
-from subs.services.icons import Icon, find_icon, read_icon
+from subs.services.icons import Icon, find_icon, logo_colors, read_icon
 
 SVG = "image/svg+xml"
 HALVES = '<path fill="{}" d="M0 0h4v8H0z"/><path fill="{}" d="M4 0h4v8H4z"/>'
@@ -76,6 +76,28 @@ def test_logo_color_of_a_gradient() -> None:
     gradient = '<linearGradient id="a"><stop stop-color="#c00"/><stop offset="1" stop-color="#600"/></linearGradient>'
 
     assert _color(SVG, _svg(f'{gradient}<path fill="url(#a)" d="M0 0h8v8H0z"/>')) == "#980000"
+
+
+@pytest.mark.parametrize(
+    ("logo", "tone", "ink", "soft", "line"),
+    [
+        ("#000000", "dark", "#ffffff", "#858585", "#474747"),
+        ("#1a1d29", "dark", "#ffffff", "#919398", "#5a5c65"),
+        ("#2f2f2f", "dark", "#ffffff", "#9b9b9b", "#696969"),
+        ("#303030", "bright", "#ffffff", "#9c9c9c", "#6a6a6a"),
+        ("#c60711", "bright", "#ffffff", "#f7dcde", "#d64c54"),
+        ("#1ed760", "bright", "#000000", "#0c5626", "#169b45"),
+        # White has a contrast of 4.0 on this red, and black has 5.25.
+        ("#ff0000", "bright", "#000000", "#330000", "#b80000"),
+        # White has less than 4.6 here, so there is no softer text.
+        ("#767676", "bright", "#ffffff", "#ffffff", "#9c9c9c"),
+    ],
+)
+def test_text_around_a_logo_is_readable(logo: str, tone: str, ink: str, soft: str, line: str) -> None:
+    colors = logo_colors(logo)
+
+    assert (colors.background, colors.tone) == (logo, tone)
+    assert colors.style == f"--logo: {logo}; --logo-ink: {ink}; --logo-soft: {soft}; --logo-line: {line}"
 
 
 @pytest.mark.parametrize("file_format", ["PNG", "WEBP", "ICO", "GIF", "BMP"])

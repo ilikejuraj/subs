@@ -9,7 +9,7 @@
     href="{{ url_for('subscriptions.get_subscription', subscription_id=row.id) }}"
     data-subscription-id="{{ row.id }}"
   >
-    {{ icon(row.letters, row.icon) }}
+    {{ icon(row.letters, row.icon, row.icon_fills_tile) }}
     <span class="name">{{ row.service }}</span>
     <span class="category">
       {%- if not in_header %}<i class="mark" data-category="{{ row.category }}"></i>{% endif -%}

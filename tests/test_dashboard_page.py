@@ -204,14 +204,63 @@ def test_page_without_active_subscriptions(authenticated_client: FlaskClient) ->
     assert page.find("div", class_="sum").text == "0.00€ a month 0.00€ a year"
 
 
-def test_icon_field_shows_an_image_over_the_letters(client: FlaskClient) -> None:
-    rows = {
-        row.attributes["data-subscription-id"]: row for row in read_page(client.get("/")).find_all("a", class_="row")
+def test_row_shows_the_stored_icon_or_letters(client: FlaskClient, repository: Repository) -> None:
+    by_name, by_field, without_copy = repository.rows[:3]
+    by_name.icon = "data:image/svg+xml;base64,bmFtZQ=="
+    by_field.icon = "data:image/png;base64,ZmllbGQ="
+    without_copy.image_url = "https://cdn.example.com/missing.png"
+
+    page = read_page(client.get("/?sort=name"))
+    tiles = {
+        row.attributes["data-subscription-id"]: row.find("span", class_="icon")
+        for row in page.find("main").find_all("a", class_="row")
     }
 
-    assert rows["1"].find_all("img") == []
-    assert rows["2"].find("img").attributes["src"] == "https://cdn.example.com/netflix.png"
-    assert rows["2"].find("span", class_="icon").text == "P"
+    assert [image.attributes["src"] for image in page.find_all("img")] == [by_name.icon, by_name.icon, by_field.icon]
+    assert (tiles["1"].text, tiles["1"].find("img").attributes["src"]) == ("", by_name.icon)
+    # An icon from a catalog has a margin, and one from the icon field fills the tile.
+    assert tiles["1"].attributes["class"] == "icon"
+    assert tiles["2"].attributes["class"] == "icon full"
+    assert (tiles["3"].text, tiles["3"].find_all("img")) == ("PP", [])
+
+
+def _header_colors(page: Element) -> tuple[str | None, str | None, list[str]]:
+    header = page.find("header").attributes
+    toolbar = [meta.attributes["content"] for meta in page.find_all("meta", name="theme-color")]
+    return header.get("data-logo"), header.get("style"), toolbar
+
+
+def test_header_takes_the_color_of_the_most_expensive_service_of_the_day(
+    client: FlaskClient, repository: Repository
+) -> None:
+    repository.rows[0].icon_color = "#c60711"
+    cheaper = make_subscription(
+        id=6, service="A", start_date=date(2023, 1, 31), cost=Decimal(1), icon_color="#1ed760", billing_date_offset=0
+    )
+    repository.rows.append(cheaper)
+
+    assert _header_colors(read_page(client.get("/"))) == (
+        "bright",
+        "--logo: #c60711; --logo-ink: #ffffff; --logo-soft: #f7dcde; --logo-line: #d64c54",
+        ["#c60711", "#c60711"],
+    )
+
+
+def test_header_of_a_very_dark_logo_is_near_white_in_dark_mode(client: FlaskClient, repository: Repository) -> None:
+    repository.rows[0].icon_color = "#1a1d29"
+
+    tone, style, toolbar = _header_colors(read_page(client.get("/")))
+
+    assert (tone, toolbar) == ("dark", ["#1a1d29", "#f2f2f2"])
+    assert style is not None
+    assert style.startswith("--logo: #1a1d29; ")
+
+
+@pytest.mark.parametrize("path", ["/", "/logout"])
+def test_header_without_an_icon_keeps_the_default_colors(client: FlaskClient, path: str) -> None:
+    response = client.get(path) if path == "/" else client.post(path, follow_redirects=True)
+
+    assert _header_colors(read_page(response)) == (None, None, ["#000000", "#f2f2f2"])
 
 
 def test_amounts_are_exact_until_they_are_shown(authenticated_client: FlaskClient, repository: Repository) -> None:

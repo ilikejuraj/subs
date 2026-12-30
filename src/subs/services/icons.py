@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from http.client import HTTPException
 from queue import Empty, SimpleQueue
 from threading import Thread
-from typing import cast
+from typing import Literal, cast
 from urllib import request
 from urllib.parse import urlsplit
 from xml.etree import ElementTree
@@ -47,6 +47,7 @@ Image.MAX_IMAGE_PIXELS = 8_000_000
 _BROKEN_PICTURE_ERRORS = (OSError, RuntimeError, SyntaxError, ValueError, Image.DecompressionBombError)
 
 _BLACK: Rgb = (0, 0, 0)
+_WHITE: Rgb = (255, 255, 255)
 _HUE_STEP = 15
 _HUE_STEPS = 360 // _HUE_STEP
 
@@ -55,6 +56,15 @@ _HUE_STEPS = 360 // _HUE_STEP
 class Icon:
     data_uri: str
     color: str
+
+
+@dataclass(frozen=True)
+class LogoColors:
+    """The colors around a logo. The stylesheet uses them unless a dark logo would vanish on a black page."""
+
+    background: str
+    tone: Literal["bright", "dark"]
+    style: str
 
 
 @dataclass(frozen=True)
@@ -287,6 +297,42 @@ def _to_rgb(shade: _Shade) -> Rgb:
         _from_linear(-1.2684380046 * long + 2.6097574011 * medium - 0.3413193965 * short),
         _from_linear(-0.0041960863 * long - 0.7034186147 * medium + 1.707614701 * short),
     )
+
+
+def logo_colors(background: str) -> LogoColors:
+    """The background is the exact color of the logo, and only the text adapts."""
+    color = (int(background[1:3], 16), int(background[3:5], 16), int(background[5:7], 16))
+    ink = _WHITE if _contrast(_WHITE, color) >= 4.5 else _BLACK
+    soft = ink
+    for percent in range(2, 50, 2):
+        softer = _mix(ink, color, percent)
+        if _contrast(softer, color) < 4.6:
+            break
+        soft = softer
+    line = _mix(color, ink, 28)
+    return LogoColors(
+        background=background,
+        tone="dark" if max(color) < 48 else "bright",
+        style=f"--logo: {background}; --logo-ink: {_hex(ink)}; --logo-soft: {_hex(soft)}; --logo-line: {_hex(line)}",
+    )
+
+
+def _contrast(one: Rgb, other: Rgb) -> float:
+    """The contrast ratio of WCAG, from 1 to 21."""
+    darker, lighter = sorted(_luminance(color) for color in (one, other))
+    return (lighter + 0.05) / (darker + 0.05)
+
+
+def _luminance(color: Rgb) -> float:
+    red, green, blue = (_to_linear(channel) for channel in color)
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+
+def _mix(color: Rgb, other: Rgb, percent: int) -> Rgb:
+    red, green, blue = (
+        (start * (100 - percent) + end * percent + 50) // 100 for start, end in zip(color, other, strict=True)
+    )
+    return red, green, blue
 
 
 def _to_linear(channel: int) -> float:

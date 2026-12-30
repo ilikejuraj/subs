@@ -24,7 +24,7 @@
   </div>
 
   <div class="who">
-    {{ icon(editor.preview.letters, editor.icon) }}
+    {{ icon(editor.preview.letters, editor.icon, true) }}
     <p aria-live="polite">
       {% set icon_note = "link" if editor.icon else "letters" if editor.preview.letters else "empty" %}
       {% for name, text in [
