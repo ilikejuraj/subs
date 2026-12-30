@@ -105,7 +105,7 @@ Files: `src/subs/templates/`, `src/subs/dashboard_page.py`, `blueprints/subscrip
 - [ ] **Live.** Back, forward, Escape, a direct link, and a reload all work with the editor open. Adding and deleting a subscription work with JavaScript turned off.
 - [ ] **Live.** Screenshots at 402, 834, and 1440 px, light and dark, match the prototype. No horizontal scroll from 320 to 1440 px. No axe violations at WCAG AA.
 - [ ] **Live.** Every control changes on hover and on press, except the selected ones.
-- [ ] **Live.** Repeat the main steps in Playwright's WebKit at 402 px. It is the closest test to Safari without an iPhone. The prototype passes it. Install the engine with `python -m playwright install webkit`.
+- [ ] **Live.** Repeat the main steps in Playwright's WebKit at 402 px. It is the closest test to Safari without an iPhone. The prototype passes it. Install the engine with `uv run --with playwright==1.66.1 python -m playwright install webkit`, the version that `control-subs` pins. `control-subs` drives only Chromium, so use a separate script.
 - [ ] **Live, by the owner, after the deploy.** Use it on an iPhone in Safari. Check the text, the safe areas, and that buttons and rows react to a tap.
 - [ ] **Perf.** JavaScript and CSS together are under 20 kB gzipped, without fonts. Today they are 76.0 kB, from `npx vite build`.
 - [ ] **Perf.** After the deploy, opening the editor takes under 300 ms on the owner's phone. If it takes longer, render the forms into the page.

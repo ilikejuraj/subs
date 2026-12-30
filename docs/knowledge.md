@@ -35,7 +35,7 @@ Facts found while planning the overhaul that the code does not make obvious. `CL
 
 - The tests replace the repository with a list, so they never run a query. A test that loads `/` without the `repository` fixture tries to reach PostgreSQL. Once `/` is public, several login tests need that fixture.
 - `control-subs` contains asset paths, the dashboard heading, and a rule for "logged in" that the new UI and guest access change. It also cannot show true phone widths, dark mode, or a page without JavaScript.
-- Two copies of the page or the calendar feed are never identical. Every launch has a new port and calendar token, every form has a CSRF token, and every calendar event has a `DTSTAMP`. Remove those before you compare.
+- Two copies of the page or the calendar feed are never identical. Every launch has a new port and calendar token, every form has a CSRF token, and every calendar event has a `DTSTAMP`. Remove those before you compare. Make both copies on the same day, because the seed and the next dates depend on today.
 - The date logic has strong tests. Trust `tests/test_recurrence.py` when you refactor it.
 - `verify-subs` finds elements by label and by the ids `#subscription-editor` and `#save-subscription`. A new UI must update `.claude/skills/verify-subs/features/` in the same pull request.
 

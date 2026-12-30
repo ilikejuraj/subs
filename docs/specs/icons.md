@@ -78,14 +78,18 @@ The header and the editor take their color from the logo. The server reads it wh
 
 The rule has four steps:
 
-1. Draw the icon at 256 px and count its colors. Ignore white and transparent pixels.
+1. Draw the icon at 256 px and count its colors. Ignore white pixels and pixels that are not opaque.
 2. If less than 12% of the logo has a tint, use its most common color. This gives black for GitHub Copilot and `#1a1d29` for Disney+.
-3. Otherwise find the largest family of similar colors.
+3. Otherwise find the main family of similar colors. Count each pixel by how vivid it is, so a small vivid shape can beat a large dull one.
 4. Average that family by area. If one shade fills at least 90% of the family, use that exact shade.
 
 It ran on 60 logos at about 10 ms each. 40 of them have one shade or are black, and keep their exact color. 17 change visibly compared with the most vivid shade, such as iCloud+, Wolt, and Netflix.
 
 Do not average the whole logo. The red, blue, green, and yellow of Google would turn brown.
+
+Do not choose the family by area alone. Canva would turn from purple to cyan, and Mullvad VPN from yellow to navy.
+
+A logo that has only partly transparent pixels comes out black.
 
 This needs two new Python packages. `resvg-py` draws SVG files, has an MIT license, and is 1.5 MB. Pillow reads PNG, WebP, and ICO files. The browser could do the same work without them, but then `refresh-icons` could not fill in the colors of your existing subscriptions.
 
@@ -97,7 +101,7 @@ Python turns `icon_color` into four CSS variables, and the page puts them on the
 
 - `--day` is the color itself, unchanged.
 - `--day-ink` is white if white has at least 4.5:1 contrast on it, else black.
-- `--day-soft` is the ink mixed toward the color, as far as 4.6:1 contrast allows.
+- `--day-soft` is the ink mixed toward the color, as far as 4.6:1 contrast allows. If the ink itself has less than 4.6:1, `--day-soft` is the ink.
 - `--day-line` is the color mixed 28% toward the ink.
 
 Without a color, the stylesheet's defaults apply. They are black in light mode and `#f2f2f2` in dark mode.
