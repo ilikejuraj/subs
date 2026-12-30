@@ -38,8 +38,8 @@ Every PR must pass the `check` job. The boxes below come on top of it. Tick a bo
 | 5 | Merged | [#14](https://github.com/ilikejuraj/subs/pull/14) |
 | 6 | Merged | [#15](https://github.com/ilikejuraj/subs/pull/15) |
 | 7 | Merged | [#16](https://github.com/ilikejuraj/subs/pull/16) |
-| 7b | In review | [#17](https://github.com/ilikejuraj/subs/pull/17) |
-| 7c | Not started | |
+| 7b | Merged | [#17](https://github.com/ilikejuraj/subs/pull/17) |
+| 7c | In review | [#18](https://github.com/ilikejuraj/subs/pull/18) |
 | 8 | Not started | |
 
 ## PR 0: docs
@@ -193,10 +193,10 @@ The live page is about 570 KB, compressed, and nearly all of that is icons. Two 
 
 Files: `src/subs/services/icons.py`, `tests/`, `docs/specs/icons.md`, `.claude/skills/verify-subs/`.
 
-- [ ] Store a smaller copy of a large icon. The color of the logo stays the same.
-- [ ] **Unit.** A large picture gets smaller, a small one stays as it is, and transparency survives.
-- [ ] **Live.** The icons look the same on an iPhone screen, in light and dark mode.
-- [ ] **Perf.** Measure the size of the page before and after with the same icons.
+- [x] Store a smaller copy of a large icon. The color of the logo stays the same.
+- [x] **Unit.** A large picture gets smaller, a small one stays as it is, and transparency survives.
+- [x] **Live.** The icons look the same on an iPhone screen, in light and dark mode.
+- [x] **Perf.** Measure the size of the page before and after with the same icons.
 - [ ] After the deploy, the owner runs `refresh-icons` once more, from an up-to-date `main`. Code from before PR 7 stops at the first service that it finds nothing for.
 
 ## PR 8: close
