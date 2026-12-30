@@ -97,14 +97,14 @@ def app_env(pg_port: int, pg_password: str) -> dict[str, str]:
 
 
 def node_prefix() -> list[str]:
-    if (
-        shutil.which("node")
-        and subprocess.run(["node", "--version"], capture_output=True, cwd=REPO, check=False).returncode == 0
-    ):
-        return []
+    version = (REPO / ".node-version").read_text().strip()
+    if shutil.which("node"):
+        found = subprocess.run(["node", "--version"], capture_output=True, text=True, cwd=REPO, check=False).stdout
+        if found.startswith(f"v{version}."):
+            return []
     if shutil.which("mise"):
-        return ["mise", "x", "node@26", "--"]
-    raise Failure("node is not runnable; install Node 26")
+        return ["mise", "x", f"node@{version}", "--"]
+    raise Failure(f"install Node {version}")
 
 
 # --- processes -------------------------------------------------------------
