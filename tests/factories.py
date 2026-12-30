@@ -37,6 +37,8 @@ def make_subscription(
     cost: Decimal = Decimal("12.90"),
     url: str | None = "https://www.netflix.com/account",
     image_url: str | None = "https://cdn.example.com/netflix.png",
+    icon: str | None = None,
+    icon_color: str | None = None,
 ) -> Subscription:
     subscription = Subscription(
         service=service,
@@ -49,6 +51,8 @@ def make_subscription(
         cost=cost,
         url=url,
         image_url=image_url,
+        icon=icon,
+        icon_color=icon_color,
         active=active,
         end_date=end_date,
     )

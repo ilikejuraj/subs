@@ -30,6 +30,7 @@ from playwright.sync_api import Locator, Page, expect, sync_playwright
 
 REPO = Path(__file__).resolve().parents[4]
 SEED = Path(__file__).resolve().parent / "seed.sql"
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 # Outside the repo so Vite and git never see it; one instance per checkout.
 RUN = Path("/tmp") / f"verify-subs-{os.getuid()}-{hashlib.sha256(str(REPO).encode()).hexdigest()[:10]}"
 STATE = RUN / "state.json"
@@ -504,7 +505,9 @@ def click(page: Page, args: argparse.Namespace) -> None:
 
 @drive
 def fill(page: Page, args: argparse.Namespace) -> None:
-    find(page, args).fill(args.value)
+    # Flask fetches the icons. VITE_ORIGIN works only in our browser, so it needs the real port.
+    fixtures = f"http://127.0.0.1:{load_state()['vite_port']}/{FIXTURES.relative_to(REPO)}"
+    find(page, args).fill(args.value.replace("{fixtures}", fixtures))
 
 
 @drive
@@ -604,6 +607,12 @@ def sql(args: argparse.Namespace) -> None:
         print(f"saved: {target}")
 
 
+def refresh_icons(_args: argparse.Namespace) -> None:
+    state = load_state()
+    env = base_env() | app_env(state["pg_port"], state["pg_password"]) | {"FLASK_SKIP_DOTENV": "1"}
+    print(checked(["uv", "run", "--no-sync", "flask", "--app", "app", "refresh-icons"], cwd=REPO, env=env), end="")
+
+
 # --- command line ----------------------------------------------------------
 
 
@@ -637,7 +646,7 @@ def parse() -> argparse.Namespace:
     add("forward", forward)
     add("reload", reload, then)
     add("click", click, target, then)
-    add("fill", fill, target).add_argument("--value", required=True)
+    add("fill", fill, target).add_argument("--value", required=True, help="{fixtures} is the address of ../fixtures")
     add("select", select, target).add_argument("--value", required=True)
     add("press", press, then).add_argument("key")
     checking = add("check", check, target)
@@ -661,6 +670,7 @@ def parse() -> argparse.Namespace:
     querying = add("sql", sql)
     querying.add_argument("query")
     querying.add_argument("--save")
+    add("refresh-icons", refresh_icons, help="needs the network")
     return parser.parse_args()
 
 

@@ -1,11 +1,14 @@
 from collections.abc import Callable
 from datetime import date
+from typing import Any
 
 import pytest
 from conftest import Repository
 from factories import make_subscription
 from flask.testing import FlaskClient
 from html_page import read_editor
+
+from subs.services.icons import Icon
 
 VALUES = {
     "service": "Denník N",
@@ -21,7 +24,15 @@ def today(set_today: Callable[[date], None]) -> None:
     set_today(date(2026, 12, 29))
 
 
-def _preview(client: FlaskClient, **overrides: str) -> dict[str, str | None]:
+ICON = Icon(data_uri="data:image/png;base64,aWNvbg==", color="#c60711")
+COLORS = {
+    "background": "#c60711",
+    "tone": "bright",
+    "style": "--logo: #c60711; --logo-ink: #ffffff; --logo-soft: #f7dcde; --logo-line: #d64c54",
+}
+
+
+def _preview(client: FlaskClient, **overrides: str) -> dict[str, Any]:
     response = client.get("/subscriptions/preview", query_string=VALUES | overrides)
     assert response.status_code == 200
     return response.get_json()
@@ -32,6 +43,7 @@ def test_preview_of_valid_values(authenticated_client: FlaskClient) -> None:
         "letters": "DN",
         "next_charges": "31 Dec, 31 Jan, 28 Feb",
         "end_date": "2 January 2027",
+        "icon": None,
     }
 
 
@@ -72,14 +84,19 @@ def test_preview_leaves_out_only_the_parts_that_are_not_valid(
 ) -> None:
     preview = _preview(authenticated_client, **overrides)
 
-    assert {name for name, value in preview.items() if value is None} == missing
+    assert {name for name in ("letters", "next_charges", "end_date") if preview[name] is None} == missing
 
 
 def test_preview_without_any_values(authenticated_client: FlaskClient) -> None:
     response = authenticated_client.get("/subscriptions/preview")
 
     assert response.status_code == 200
-    assert response.get_json() == {"letters": None, "next_charges": None, "end_date": None}
+    assert response.get_json() == {
+        "letters": None,
+        "next_charges": None,
+        "end_date": None,
+        "icon": _icon("Type a name to look for an icon."),
+    }
 
 
 def test_preview_keeps_the_end_date_of_a_cancelled_subscription(
@@ -103,3 +120,91 @@ def test_editor_opens_with_the_same_preview(authenticated_client: FlaskClient, r
     assert editor.find("span", class_="icon").text == "DN"
     assert editor.find(data_next_charges="").text == "31 Dec, 31 Jan, 28 Feb"
     assert editor.find(data_end_date="").text == "2 January 2027"
+
+
+def _icon(note: str, *, found: bool = False, fills_tile: bool = False) -> dict[str, Any]:
+    if found:
+        return {"note": note, "image": ICON.data_uri, "fills_tile": fills_tile, "colors": COLORS}
+    return {"note": note, "image": None, "fills_tile": False, "colors": None}
+
+
+@pytest.mark.parametrize(
+    ("icon_field", "found_note", "missing_note"),
+    [
+        ("", "Icon found for Denník N.", "No icon found for this name, so it shows letters."),
+        ("dennikn.sk", "Using the icon from dennikn.sk.", "That icon did not load, so letters are used."),
+        ("https://a.sk/n.png", "Using your image link.", "That icon did not load, so letters are used."),
+    ],
+    ids=["name", "website", "image link"],
+)
+def test_preview_looks_up_the_icon_only_when_asked(
+    authenticated_client: FlaskClient, repository: Repository, icon_field: str, found_note: str, missing_note: str
+) -> None:
+    repository.find_icon.return_value = ICON
+    repository.rows.append(make_subscription())
+
+    assert _preview(authenticated_client, id="1", image_url=icon_field)["icon"] is None
+    repository.find_icon.assert_not_called()
+
+    found = _preview(authenticated_client, id="1", image_url=icon_field, look_up_icon="1")
+    repository.find_icon.assert_called_once_with("Denník N", icon_field or None)
+    assert found["icon"] == _icon(found_note, found=True, fills_tile=icon_field != "")
+
+    repository.find_icon.return_value = None
+    missing = _preview(authenticated_client, id="1", image_url=icon_field, look_up_icon="1")
+    assert missing["icon"] == _icon(missing_note)
+
+
+@pytest.mark.parametrize("look_up", [{}, {"look_up_icon": "1"}], ids=["at once", "asked to look"])
+def test_preview_knows_without_a_lookup(
+    authenticated_client: FlaskClient, repository: Repository, look_up: dict[str, str]
+) -> None:
+    repository.rows += [
+        make_subscription(id=1, service="Saved", image_url=None, icon=ICON.data_uri, icon_color=ICON.color),
+        make_subscription(id=2, service="Letters", image_url=None),
+    ]
+
+    def note(**values: str) -> dict[str, Any]:
+        return _preview(authenticated_client, **look_up, **values)["icon"]
+
+    assert note(id="1", service=" Saved ") == _icon("Icon found for Saved.", found=True)
+    assert note(id="2", service="Letters") == _icon("No icon found for this name, so it shows letters.")
+    assert note(service=" ", image_url=" ") == _icon("Type a name to look for an icon.")
+    assert note(image_url="voyo") == _icon("Enter an image link or a website.")
+    repository.find_icon.assert_not_called()
+
+
+def test_editor_shows_the_stored_icon_and_its_colors(authenticated_client: FlaskClient, repository: Repository) -> None:
+    repository.rows.append(make_subscription(icon=ICON.data_uri, icon_color=ICON.color))
+
+    editor = read_editor(authenticated_client.get("/subscriptions/1"))
+
+    assert (editor.attributes["data-logo"], editor.attributes["style"]) == (COLORS["tone"], COLORS["style"])
+    assert editor.find("img").attributes["src"] == ICON.data_uri
+    assert editor.find(data_icon_note="").text == "Using your image link."
+    assert "data-icon-unknown" not in editor.attributes
+
+
+def test_editor_does_not_show_an_icon_that_does_not_belong_to_the_typed_values(
+    authenticated_client: FlaskClient, repository: Repository
+) -> None:
+    repository.rows.append(make_subscription(icon=ICON.data_uri, icon_color=ICON.color))
+
+    response = authenticated_client.post("/subscriptions/1", data={"service": "Nebula", "active": "true"})
+
+    assert response.status_code == 422
+    editor = read_editor(response)
+    assert editor.find("span", class_="icon").text == "N"
+    assert editor.find_all("img") == []
+    assert "data-logo" not in editor.attributes
+    # The script looks for it, and without JavaScript saving does.
+    assert "data-icon-unknown" in editor.attributes
+    assert editor.find(data_icon_note="").text == "Subs looks for an icon when you save."
+    repository.find_icon.assert_not_called()
+
+
+def test_invalid_icon_field_is_explained_beside_the_icon(authenticated_client: FlaskClient) -> None:
+    editor = read_editor(authenticated_client.post("/subscriptions/add", data={"image_url": "voyo"}))
+
+    assert editor.find(data_icon_note="").text == "Enter an image link or a website."
+    assert "data-icon-unknown" not in editor.attributes

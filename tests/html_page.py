@@ -38,6 +38,7 @@ class Element:
 
     @property
     def text(self) -> str:
+        """What a screen reader finds inside, so without hidden parts and icons."""
         return " ".join(" ".join(self._strings()).split())
 
     @property
@@ -78,7 +79,7 @@ class Element:
         for child in self.children:
             if isinstance(child, str):
                 yield child
-            elif "hidden" not in child.attributes:
+            elif "hidden" not in child.attributes and child.attributes.get("aria-hidden") != "true":
                 yield from child._strings()
 
 

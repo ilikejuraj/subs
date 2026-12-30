@@ -17,12 +17,6 @@
   --entertainment-edge: #d9ab00;
   --professional: #df2b4b;
 
-  /* The color of the next charge, for the header, the editor, and notifications. */
-  --day: #000;
-  --day-ink: #fff;
-  --day-soft: #858585;
-  --day-line: #474747;
-
   --hover: 8%;
   --press: 15%;
   --tint: var(--ink);
@@ -44,13 +38,17 @@
     --letters-ink: #000;
     --essential: #3f52f5;
     --entertainment-edge: transparent;
-    --day: #f2f2f2;
-    --day-ink: #000;
-    --day-soft: #6a6a6a;
-    --day-line: #aeaeae;
     --hover: 12%;
     --press: 20%;
   }
+}
+
+/* The color of a service, for the header, the editor, and notifications. Python reads it from the logo.
+   Without a logo it is black, or near-white on a dark page. A dark logo would vanish there, so it gets the same. */
+:root { --day: #000; --day-ink: #fff; --day-soft: #858585; --day-line: #474747; }
+[data-logo] { --day: var(--logo); --day-ink: var(--logo-ink); --day-soft: var(--logo-soft); --day-line: var(--logo-line); }
+@media (prefers-color-scheme: dark) {
+  :root, [data-logo="dark"] { --day: #f2f2f2; --day-ink: #000; --day-soft: #6a6a6a; --day-line: #aeaeae; }
 }
 
 [data-category="Essential"] { --color: var(--essential); --on-color: #fff; }
@@ -118,7 +116,6 @@ h2 { font-size: 21px; font-weight: 700; line-height: 1.2; letter-spacing: -0.01e
 }
 
 .icon {
-  position: relative;
   display: grid;
   flex: none;
   place-items: center;
@@ -132,16 +129,10 @@ h2 { font-size: 21px; font-weight: 700; line-height: 1.2; letter-spacing: -0.01e
   font-weight: 700;
   letter-spacing: -0.01em;
 }
-.icon img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  background: var(--tile);
-  box-shadow: inset 0 0 0 1px var(--tile-edge);
-}
-:is(.today, .who) .icon { background: var(--day-ink); color: var(--day); }
+.icon:has(img) { background: var(--tile); box-shadow: inset 0 0 0 1px var(--tile-edge); }
+.icon img { width: 66%; height: 66%; object-fit: contain; }
+.icon.full img { width: 100%; height: 100%; object-fit: cover; }
+:is(.today, .who, .toast) .icon:not(:has(img)) { background: var(--day-ink); color: var(--day); }
 
 /* Header */
 
@@ -382,6 +373,7 @@ footer svg { width: 18px; height: 18px; fill: currentColor; }
   display: flex;
   grid-area: 1 / 1;
   align-items: center;
+  gap: 12px;
   max-width: 100%;
   min-height: 52px;
   padding: 8px 20px;
@@ -392,6 +384,7 @@ footer svg { width: 18px; height: 18px; fill: currentColor; }
   line-height: 1.25;
   transition: opacity 0.3s ease-in, translate 0.3s ease-in;
 }
+.toast:has(.icon) { padding-left: 8px; }
 .toast.bad { background: var(--stop); color: #fff; }
 .toast.show { transition: opacity 0.22s ease-out, translate 0.22s ease-out; }
 @media (scripting: enabled) {
@@ -417,8 +410,22 @@ input:not(:disabled):active { --amount: var(--hover); }
 .yes { --base: var(--stop); --tint: #000; --hover: 12%; --press: 24%; }
 .delete { --tint: var(--stop); color: color-mix(in srgb, var(--ink) calc(var(--amount, 0%) * 1.5), var(--stop)); }
 
-:is(.today, .head) { --hover: 11%; --press: 18%; --tint: var(--day-ink); --ring: var(--day-ink); }
-:is(.today, .head) .solid { --base: var(--day-ink); --tint: var(--day); color: var(--day); }
+/* On a logo color the tint is black or white, like the text. Mid-tones, with a luminance from .095 to .28, have
+   no contrast to spare, so they take the other one. --lift is 1 for white and 0 for black. */
+:is(.today, .head) {
+  --hover: 11%;
+  --press: 18%;
+  --ring: var(--day-ink);
+  --lift: clamp(0, (y - 0.095) * (y - 0.183333) * (0.28 - y) * 10000000, 1);
+  --tint: color(from var(--day) xyz-d65 calc(0.95 * var(--lift)) var(--lift) calc(1.09 * var(--lift)));
+}
+/* The text color seeps into the fill, and the text moves toward --far as much as it needs to stay readable. */
+:is(.today, .head) .solid {
+  --base: var(--day-ink);
+  --tint: var(--day);
+  --far: rgb(from var(--day-ink) calc(255 - r) calc(255 - g) calc(255 - b));
+  color: color-mix(in srgb, var(--far) calc(var(--amount, 0%) * 1.5), var(--day));
+}
 .today a.row :is(.category, .schedule, .payment) {
   color: color-mix(in srgb, var(--day-ink) min(100%, var(--amount, 0%) * 20), var(--day-soft));
 }

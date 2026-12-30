@@ -1,8 +1,9 @@
 {% from "components/forms.html" import choices, control, error, text_field %}
-{% from "components/icon.html" import icon %}
+{% from "components/icon.html" import icon, logo_attributes %}
 
 {% set form = editor.form %}
 {% set focus = editor.focus %}
+{% set shown_icon = editor.preview.icon %}
 {% if editor.subscription_id is none %}
   {% set address = url_for("subscriptions.new_subscription") %}
 {% else %}
@@ -15,6 +16,8 @@
   novalidate
   data-preview="{{ url_for('subscriptions.preview_subscription', id=editor.subscription_id) }}"
   {% if editor.saved_as_cancelled %}data-saved-as-cancelled{% endif %}
+  {% if not shown_icon %}data-icon-unknown{% endif %}
+  {{ logo_attributes(shown_icon.colors) }}
 >
   {{ form.hidden_tag() }}
   <div class="head">
@@ -24,24 +27,14 @@
   </div>
 
   <div class="who">
-    {{ icon(editor.preview.letters, editor.icon) }}
-    <p aria-live="polite">
-      {% set icon_note = "link" if editor.icon else "letters" if editor.preview.letters else "empty" %}
-      {% for name, text in [
-        ("link", "Using your image link."),
-        ("failed", "That icon did not load, so letters are used."),
-        ("letters", "No image link, so it shows letters."),
-        ("empty", "Type a name to see its letters."),
-      ] %}
-        <span data-icon-note="{{ name }}"{% if name != icon_note %} hidden{% endif %}>{{ text }}</span>
-      {% endfor %}
-    </p>
+    {{ icon(editor.preview.letters, shown_icon.image, shown_icon.fills_tile) }}
+    <p aria-live="polite" data-icon-note>{{ shown_icon.note or "Subs looks for an icon when you save." }}</p>
   </div>
 
   <div class="fields">
     {% for message in form.form_errors %}<p class="error">{{ message }}</p>{% endfor %}
     {{ text_field(form.service, focus, autocomplete="off") }}
-    {{ text_field(form.image_url, focus, hint="To change it, enter an image link.", placeholder="https://", autocomplete="off", autocapitalize="off", spellcheck="false") }}
+    {{ text_field(form.image_url, focus, hint="To change it, enter an image link or a website like voyo.sk.", placeholder="Found from the name", inputmode="url", autocomplete="off", autocapitalize="off", spellcheck="false") }}
 
     {% if editor.subscription_id is not none %}
       <div class="group">

@@ -32,10 +32,12 @@ The seed (`scripts/seed.sql`):
 
 | Service | Category | Schedule | Cost | State |
 | --- | --- | --- | --- | --- |
-| Netflix | Entertainment | monthly from 31 Jan 2026 | 12.90€ | active, has a saved link that the app does not use |
+| Netflix | Entertainment | monthly from 31 Jan 2026 | 12.90€ | active, has an old service link |
 | Cloud Storage | Essential | yearly from 15 Mar 2025, offset +3 days | 120.00€ | active |
 | Course Platform | Professional | every 2 weeks from 5 Jan 2026 | 10.00€ | active |
-| Print Magazine | Entertainment | monthly from 1 Jun 2025 | 7.50€ | cancelled, ends 20 days after launch |
+| Print Magazine | Entertainment | monthly from 1 Jun 2025 | 7.50€ | cancelled, ends 20 days after launch, has an old service link |
+
+Only `refresh-icons` reads the old links. No row has an icon at first, so every service shows letters.
 
 ## Doctor
 
@@ -66,6 +68,8 @@ $S theme dark                                             # or light
 $S javascript off                                         # from the next page load; turn it on again afterwards
 $S feed                                                   # fetch the calendar without a session
 $S sql "SELECT service, active, end_date FROM subscriptions"   # read-only session
+$S fill --label Icon --value '{fixtures}/icon.svg'        # an image that needs no outside service
+$S refresh-icons                                          # the maintenance command, needs the network
 ```
 
 Targets are `--role`/`--name`, `--label`, `--text` or `--css`, optionally scoped with `--within`. Open a subscription with `--role link --loose`, because its link also contains the category and the cost. Use `--then-text` for notifications: they disappear after 3 seconds, and errors after 6. `resize`, `theme` and `javascript` last until they are changed or the instance is cleaned up.
@@ -87,7 +91,9 @@ A proof must:
 - use the real user path: click and type, never insert rows or call services to reach the state being proved;
 - show the action and the resulting state (the transcript plus `proof`);
 - confirm mutations a second way, with `sql` after the UI reports success, and `feed` when dates or status changed;
-- mock nothing. No external service is involved.
+- mock nothing.
+
+Flask looks up icons at jsDelivr, Simple Icons and Google. Saving a new name or icon therefore uses the network. Without it, the save still works and the page shows letters. A step that needs the network says so.
 
 Not covered here: Safari, touch, a copy that the browser blocks (every command grants the clipboard permission), production asset URLs, secure cookies, the Vercel build, and the Vercel Firewall login limit. Report those as unverified.
 

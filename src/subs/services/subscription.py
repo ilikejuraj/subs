@@ -14,6 +14,7 @@ from subs.models.enums.category import Category
 from subs.models.enums.payment_method import PaymentMethod
 from subs.models.subscription import Subscription
 from subs.repositories import subscription as subscription_repository
+from subs.services import icons
 
 _UNIQUE_SERVICE_CONSTRAINT = "subscriptions_service_key"
 
@@ -122,6 +123,7 @@ def create_subscription(**values: Unpack[SubscriptionInput]) -> Subscription:
     _ensure_service_is_unique(values["service"])
 
     subscription = Subscription(**values, active=True, end_date=None)
+    _look_up_icon(subscription)
     subscription_repository.add_subscription(subscription)
 
     _commit()
@@ -137,6 +139,7 @@ def update_subscription(
 ) -> Subscription:
     subscription = require_subscription(subscription_id)
     _ensure_service_is_unique(values["service"], subscription_id)
+    needs_icon = (subscription.service, subscription.image_url) != (values["service"], values["image_url"])
 
     if subscription.active or active:
         end_date = None
@@ -155,6 +158,9 @@ def update_subscription(
     else:
         subscription.service = values["service"]
         subscription.image_url = values["image_url"]
+
+    if needs_icon:
+        _look_up_icon(subscription)
 
     _commit()
     return subscription
@@ -194,6 +200,13 @@ def require_subscription(subscription_id: int) -> Subscription:
         raise SubscriptionNotFoundError(subscription_id)
 
     return subscription
+
+
+def _look_up_icon(subscription: Subscription) -> None:
+    """Without a new icon the page shows letters. The old one can belong to another service."""
+    icon = icons.find_icon(subscription.service, subscription.image_url)
+    subscription.icon = icon.data_uri if icon else None
+    subscription.icon_color = icon.color if icon else None
 
 
 def _ensure_service_is_unique(service: str, exclude_subscription_id: int | None = None) -> None:

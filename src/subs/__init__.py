@@ -13,6 +13,7 @@ from subs.assets import get_frontend_assets
 from subs.blueprints.auth import bp as auth_bp
 from subs.blueprints.calendar import bp as ical_bp
 from subs.blueprints.subscriptions import bp as subs_bp
+from subs.services.icons import refresh_icons
 
 from .extensions import csrf, db, migrate
 from .models import Subscription as Subscription
@@ -32,6 +33,7 @@ def create_app(test_config: Mapping[str, Any] | None = None) -> Flask:
     app.register_blueprint(auth_bp)
     app.register_blueprint(subs_bp)
     app.register_blueprint(ical_bp)
+    app.cli.add_command(refresh_icons)
 
     @app.context_processor
     def frontend_context() -> dict[str, object]:

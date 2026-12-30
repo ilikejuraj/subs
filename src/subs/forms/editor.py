@@ -11,7 +11,17 @@ from subs.formatting import format_day, initials
 from subs.forms.subscription import SubscriptionForm
 from subs.models.enums.billing_period import BillingPeriod
 from subs.models.subscription import Subscription
+from subs.services import icons
+from subs.services.icons import Icon, LogoColors, is_website, logo_colors
 from subs.services.subscription import Schedule
+
+
+@dataclass(frozen=True)
+class IconPreview:
+    note: str
+    image: str | None = None
+    fills_tile: bool = False
+    colors: LogoColors | None = None
 
 
 @dataclass(frozen=True)
@@ -21,6 +31,7 @@ class EditorPreview:
     letters: str | None
     next_charges: str | None
     end_date: str | None
+    icon: IconPreview | None  # None until somebody looks it up
 
 
 def locked_values(subscription: Subscription) -> dict[str, str]:
@@ -47,7 +58,9 @@ def with_locked_values(formdata: MultiDict[str, str], subscription: Subscription
     return completed
 
 
-def preview_editor(form: SubscriptionForm, subscription: Subscription | None, today: date) -> EditorPreview:
+def preview_editor(
+    form: SubscriptionForm, subscription: Subscription | None, today: date, *, look_up_icon: bool = False
+) -> EditorPreview:
     schedule = None
     if _all_valid(form.start_date, form.billing_period, form.billing_interval):
         schedule = Schedule(
@@ -68,7 +81,37 @@ def preview_editor(form: SubscriptionForm, subscription: Subscription | None, to
         letters=initials(form.service.data or "") or None,
         next_charges=_next_charges(schedule.billing_dates(today)) if schedule else None,
         end_date=f"{end_date.day} {end_date:%B %Y}" if end_date else None,
+        icon=_preview_icon(form, subscription, look_up=look_up_icon),
     )
+
+
+def _preview_icon(form: SubscriptionForm, subscription: Subscription | None, *, look_up: bool) -> IconPreview | None:
+    service, icon_field = form.service.data or "", form.image_url.data
+    if form.image_url.errors:
+        return IconPreview("Enter an image link or a website.")
+    if not service and not icon_field:
+        return IconPreview("Type a name to look for an icon.")
+
+    if subscription is not None and (service, icon_field) == (subscription.service, subscription.image_url):
+        icon = None
+        if subscription.icon and subscription.icon_color:
+            icon = Icon(subscription.icon, subscription.icon_color)
+    elif look_up:
+        icon = icons.find_icon(service, icon_field)
+    else:
+        return None
+
+    if icon is None and icon_field:
+        return IconPreview("That icon did not load, so letters are used.")
+    if icon is None:
+        return IconPreview("No icon found for this name, so it shows letters.")
+    if not icon_field:
+        note = f"Icon found for {service}."
+    elif is_website(icon_field):
+        note = f"Using the icon from {icon_field}."
+    else:
+        note = "Using your image link."
+    return IconPreview(note, icon.data_uri, fills_tile=icon_field is not None, colors=logo_colors(icon.color))
 
 
 def _all_valid(*fields: Field) -> bool:

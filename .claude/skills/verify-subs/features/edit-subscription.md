@@ -43,9 +43,9 @@ Preconditions:
   - `$S click --role link --name "Verify Radio" --loose --then-text "Edit"`
   - `$S check --css '#billing-details:has([name=category]):not(:has(:is(input, select):enabled))'`: every billing detail is locked.
   - `$S fill --label Service --value "Verify Radio 2"`
-  - `$S fill --label Icon --value http://localhost:5173/.claude/skills/verify-subs/fixtures/icon.svg`
+  - `$S fill --label Icon --value '{fixtures}/icon.svg'`
   - `$S click --css '#save-subscription' --then-text "Verify Radio 2 saved"`
-  - `$S sql "SELECT * FROM subscriptions WHERE service = 'Verify Radio 2'" --save edit-locked`: only the name and `image_url` changed.
+  - `$S sql "SELECT * FROM subscriptions WHERE service = 'Verify Radio 2'" --save edit-locked`: only the name, `image_url`, `icon` and `icon_color` changed.
 - **Reactivate.** Run:
   - `$S click --role link --name "Verify Radio 2" --loose --then-text "Edit"`
   - `$S click --text Active --within '#subscription-editor'`

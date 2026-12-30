@@ -8,7 +8,7 @@ The editor creates a subscription, shows its letters and next charges while you 
 - `add-validate` reports field errors and keeps the editor open.
 - `add-duplicate` refuses an existing service name.
 - `add-preview` shows the letters and the next charges while typing.
-- `add-icon` shows an image link as the icon, or says why it cannot.
+- `add-icon` shows an image link as the icon, or says why it cannot. [Icons](./icons.md) has the other sources.
 - `add-save` stores the subscription, shows it in the list and confirms it with a notification.
 
 ## How to get to it (user POV)
@@ -31,16 +31,17 @@ Preconditions:
   - `$S fill --label "Access offset" --value 2`
   - `$S fill --label "Cost in €" --value 9,99`
 - **Preview.** Run `$S check --css '#subscription-editor .icon:text("VR")'` and `$S proof add-preview`. `Next charges` lists the next three month ends, and today counts. Run `$S fill --label "Repeats every" --value ""`, then `$S check --css '[data-next-charges]:empty'`: the dates are gone. Run `$S fill --label "Repeats every" --value 1`, then `$S check --css '[data-next-charges]:not(:empty)'`: they are back.
-- **Icon.** Vite serves the [test icon](../fixtures/icon.svg). Run:
-  - `$S check --text "No image link, so it shows letters."`
-  - `$S fill --label Icon --value http://localhost:5173/missing.svg`
+- **Icon.** Vite serves the [test icon](../fixtures/icon.svg), and `fill` puts its address in place of `{fixtures}`. Run:
+  - `$S check --text "No icon found for this name, so it shows letters."`
+  - `$S fill --label Icon --value '{fixtures}/missing.svg'`
   - `$S check --text "That icon did not load, so letters are used."`
   - `$S fill --label Icon --value nonsense`
-  - `$S click --css '#save-subscription' --then-text "Enter an image link that starts with http:// or https://."`
-  - `$S fill --label Icon --value http://localhost:5173/.claude/skills/verify-subs/fixtures/icon.svg`
+  - `$S check --css '[data-icon-note]:text-is("Enter an image link or a website.")'`
+  - `$S click --css '#save-subscription' --then-text "Enter an image link or a website."`
+  - `$S fill --label Icon --value '{fixtures}/icon.svg'`
   - `$S check --text "Using your image link."`
   - `$S check --css '#subscription-editor .icon img'`
-  - `$S proof add-icon`: the tile is red.
+  - `$S proof add-icon`: the tile and the top of the editor are red.
 - **Save.** Run `$S click --css '#save-subscription' --then-text "Verify Radio added"`. It ends `at: /`.
 - **Notification.** It disappears by itself, and its live region stays in the page. Run `$S check --css '#notifications[role=status] .toast' --absent`, then `$S check --css 'body:has(> #notifications[role=status]):not(:has(.toast))'`.
 - **Confirm.** Run `$S goto '/?sort=name'` and `$S rows`: under `Active`, Verify Radio has a month end as its date and costs 9.99€, and its access renews two days later. Return with `$S goto /`. Run `$S sql "SELECT * FROM subscriptions WHERE service = 'Verify Radio'" --save add-save`.
@@ -56,6 +57,6 @@ Preconditions:
 
 ## Gotchas
 
-- A rejected form prints a console error for `422`, and an icon that does not load prints one for `404`. Both are expected.
+- A rejected form prints a console error for `422`. This is expected.
 - `fill` on a date takes `YYYY-MM-DD`, whatever format the browser shows.
 - The category buttons are radio buttons. Click their text, because the inputs themselves are hidden. The status buttons in the editor of a saved subscription work the same way.

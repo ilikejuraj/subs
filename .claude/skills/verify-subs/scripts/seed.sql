@@ -5,4 +5,4 @@ VALUES
     ('Netflix', 'Entertainment', true, '2026-01-31', NULL, 'month', 1, 0, 'mBank MasterCard', 12.90, 'https://example.com/netflix'),
     ('Cloud Storage', 'Essential', true, '2025-03-15', NULL, 'year', 1, 3, 'mBank VISA', 120.00, NULL),
     ('Course Platform', 'Professional', true, '2026-01-05', NULL, 'week', 2, 0, 'mBank MasterCard', 10.00, NULL),
-    ('Print Magazine', 'Entertainment', false, '2025-06-01', CURRENT_DATE + 20, 'month', 1, 0, 'mBank VISA', 7.50, NULL);
+    ('Print Magazine', 'Entertainment', false, '2025-06-01', CURRENT_DATE + 20, 'month', 1, 0, 'mBank VISA', 7.50, 'https://www.economist.com/print');

@@ -1,7 +1,8 @@
+import socket
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, tzinfo
-from typing import Self
+from typing import Any, Self
 from unittest.mock import Mock
 
 import pytest
@@ -14,10 +15,37 @@ from subs.extensions import db
 from subs.models.subscription import Subscription
 from subs.repositories import subscription as subscription_repository
 from subs.services import calendar as calendar_service
+from subs.services import icons
 from subs.services import subscription as subscription_service
 
 TEST_PASSPHRASE = "correct horse battery staple"
 TEST_PASSPHRASE_HASH = generate_password_hash(TEST_PASSPHRASE, method="pbkdf2:sha256:1")
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _contacted_hosts() -> Iterator[list[str]]:
+    """Cut the tests off from the network, except for servers on this computer."""
+    contacted: list[str] = []
+    find_address = socket.getaddrinfo
+
+    def find_local_address(host: str, *args: Any, **kwargs: Any) -> list[Any]:
+        if host != "127.0.0.1":
+            contacted.append(host)
+            raise OSError("The tests have no network")
+        return find_address(host, *args, **kwargs)
+
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        monkeypatch.setattr(socket, "getaddrinfo", find_local_address)
+        yield contacted
+
+
+@pytest.fixture(autouse=True)
+def _no_network(_contacted_hosts: list[str]) -> Iterator[None]:
+    """The code under test expects connection errors, so a blocked request must fail the test here."""
+    yield
+    contacted = _contacted_hosts.copy()
+    _contacted_hosts.clear()
+    assert not contacted, "The test tried to reach another host"
 
 
 @pytest.fixture
@@ -46,11 +74,12 @@ class Repository:
     rows: list[Subscription] = field(default_factory=list)
     commit: Mock = field(default_factory=Mock)
     rollback: Mock = field(default_factory=Mock)
+    find_icon: Mock = field(default_factory=lambda: Mock(return_value=None))
 
 
 @pytest.fixture
 def repository(app: Flask, monkeypatch: pytest.MonkeyPatch) -> Repository:
-    """Replace database I/O while exercising the real routes, forms and services."""
+    """Replace database I/O and icon lookups while exercising the real routes, forms and services."""
     repository = Repository()
 
     def add(subscription: Subscription) -> None:
@@ -79,6 +108,7 @@ def repository(app: Flask, monkeypatch: pytest.MonkeyPatch) -> Repository:
     monkeypatch.setattr(subscription_repository, "delete_subscription", repository.rows.remove)
     monkeypatch.setattr(db.session, "commit", repository.commit)
     monkeypatch.setattr(db.session, "rollback", repository.rollback)
+    monkeypatch.setattr(icons, "find_icon", repository.find_icon)
     return repository
 
 

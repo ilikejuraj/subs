@@ -2,13 +2,14 @@
 
 import math
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
 from fractions import Fraction
 from itertools import groupby
+from typing import Any
 
-from flask import current_app, render_template, url_for
+from flask import current_app, flash, render_template, url_for
 
 from subs.formatting import format_day, format_eur, initials
 from subs.forms.editor import EditorPreview, locked_values, preview_editor
@@ -26,6 +27,7 @@ from subs.services.dashboard import (
     group_by_date,
     group_by_name,
 )
+from subs.services.icons import LogoColors, logo_colors
 from subs.services.subscription import local_today
 
 _EVERY = {
@@ -44,6 +46,7 @@ class PublicRow:
     active: bool
     letters: str
     icon: str | None
+    icon_fills_tile: bool
     schedule: str
     ending: str | None
     access_note: str | None
@@ -67,6 +70,7 @@ class Group:
 class NextCharge:
     countdown: str
     day: str
+    colors: LogoColors | None
     rows: tuple[PublicRow, ...]
 
 
@@ -82,6 +86,7 @@ class Page:
     sort: str
     groups: tuple[Group, ...]
     categories: tuple[CategoryShare, ...]
+    icons: dict[int, str]
 
 
 @dataclass(frozen=True)
@@ -114,7 +119,6 @@ class OwnerView:
 class EditorView:
     form: SubscriptionForm
     preview: EditorPreview
-    icon: str | None
     focus: str
     subscription_id: int | None = None
     saved_service: str = ""
@@ -143,11 +147,26 @@ def render_dashboard(*, sort: str | None = None, editor: EditorView | None = Non
     )
 
 
+def notify(text: str, subscription: Subscription) -> None:
+    """Show a message in the colors of a service on the next page.
+
+    Until then it is in the session cookie. An icon does not fit there, so the page adds it if it still has one.
+    """
+    color = subscription.icon_color
+    message: Any = {
+        "text": text,
+        "subscription_id": subscription.id,
+        "letters": initials(subscription.service),
+        "icon_fills_tile": subscription.image_url is not None,
+        "colors": asdict(logo_colors(color)) if color else None,
+    }
+    flash(message)
+
+
 def add_editor(form: SubscriptionForm) -> EditorView:
     return EditorView(
         form=form,
         preview=preview_editor(form, None, local_today(current_app.config["TIMEZONE"])),
-        icon=_valid_icon(form),
         focus=next(iter(form.errors), None) or "title",
     )
 
@@ -161,7 +180,6 @@ def edit_editor(
     return EditorView(
         form=form,
         preview=preview_editor(form, subscription, local_today(current_app.config["TIMEZONE"])),
-        icon=_valid_icon(form),
         focus="keep" if asks_to_delete else next(editable_errors, None) or "title",
         subscription_id=subscription.id,
         saved_service=subscription.service,
@@ -176,10 +194,6 @@ def edit_editor(
     )
 
 
-def _valid_icon(form: SubscriptionForm) -> str | None:
-    return None if form.image_url.errors else form.image_url.data
-
-
 def _page(data: DashboardData, sort: str, groups: list[RowGroup], today: date) -> Page:
     return Page(
         next_charge=_next_charge(data.next_charge, today),
@@ -189,6 +203,7 @@ def _page(data: DashboardData, sort: str, groups: list[RowGroup], today: date) -
             CategoryShare(category.value, _whole_percent(cost.yearly / data.yearly_spend))
             for category, cost in data.category_spending.items()
         ),
+        icons={row.subscription.id: row.subscription.icon for row in data.rows if row.subscription.icon},
     )
 
 
@@ -197,9 +212,11 @@ def _next_charge(rows: tuple[SubscriptionRow, ...], today: date) -> NextCharge |
         return None
     day = rows[0].event_date
     wait = (day - today).days
+    color = rows[0].subscription.icon_color
     return NextCharge(
         countdown={0: "Today", 1: "Tomorrow"}.get(wait, f"In {wait} days"),
         day=f"{day:%A} {day.day} {day:%B}",
+        colors=logo_colors(color) if color else None,
         rows=tuple(_public_row(row, "date", today) for row in rows),
     )
 
@@ -251,7 +268,8 @@ def _public_row(row: SubscriptionRow, sort: str, today: date) -> PublicRow:
         category=subscription.category.value,
         active=subscription.active,
         letters=initials(subscription.service),
-        icon=subscription.image_url,
+        icon=subscription.icon,
+        icon_fills_tile=subscription.image_url is not None,
         schedule=_schedule_words(subscription),
         ending=ending,
         access_note=access_note,
