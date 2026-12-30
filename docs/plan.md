@@ -162,7 +162,7 @@ Files: `src/subs/__init__.py`, `dashboard_page.py`, `blueprints/auth.py`, the te
 - [x] **Live.** Rows do not react to a guest's pointer or tap. The page looks finished without amounts.
 - [x] **Live.** Log in with a wrong and a right passphrase, then log out and press Back. No amount appears. Repeat it in Playwright's WebKit.
 - [x] **Live, by the owner, after the deploy.** Check what guests see, and repeat the logout test in Safari.
-- [x] **Live, in production.** Confirm that the Vercel Firewall still limits `POST /login`.
+- [x] **Live, in production.** Confirm that the Vercel Firewall still limits `POST /login`. The rule is switched on. Nobody tried repeated logins.
 - [x] **Perf.** The guest page is not slower than the owner page.
 
 ## PR 7: drop-link
@@ -195,7 +195,7 @@ Files: `src/subs/services/icons.py`, `tests/`, `docs/specs/icons.md`, `.claude/s
 
 - [x] Store a smaller copy of a large icon. The color of the logo stays the same.
 - [x] **Unit.** A large picture gets smaller, a small one stays as it is, and transparency survives.
-- [x] **Live.** The icons look the same on an iPhone screen, in light and dark mode.
+- [x] **Live.** The icons look the same on an iPhone screen, in light and dark mode. This was checked in Chromium and WebKit with the pixel density of an iPhone, not on a phone.
 - [x] **Perf.** Measure the size of the page before and after with the same icons.
 - [x] After the deploy, the owner runs `refresh-icons` once more, from an up-to-date `main`. Code from before PR 7 stops at the first service that it finds nothing for.
 
@@ -210,6 +210,7 @@ Files: `.claude/skills/verify-subs/`, `docs/`.
 
 ## What only production can show
 
-- The owner tried the page on an iPhone, the logout in Safari, and the login limit of the Vercel Firewall. All three worked.
+- The owner tried the page on an iPhone and the logout in Safari. Both were fine.
+- The owner confirmed in Vercel that the login limit is still switched on. Nobody has tried repeated logins against it.
 - Nobody has measured how long the editor takes to open over a mobile network.
 - Nobody has seen the small copy of a large icon in production. The owner removed the image links on the day of PR 7c, so the live page has only small SVG icons and letters.
