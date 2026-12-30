@@ -48,9 +48,8 @@ Facts found while planning the overhaul that the code does not make obvious. `CL
 - The drawing process gets the app's `sys.path`, because Vercel adds the packages there. If it cannot start, SVG icons are missing and the log says "The process that draws SVG icons cannot start".
 - A timeout in `urllib` covers one socket operation. A server that sends one byte per second never reaches it. `find_icon` therefore waits for a thread and gives up.
 - `Image.thumbnail` changes the picture itself. After `_logo_color` has read a bitmap, only 256 px of it are left, so `_small_copy` opens the file again.
-- **Pillow and browsers disagree about the orientation of a picture.** Checked with Chromium 161 and Playwright's WebKit. Without EXIF data, Pillow uses the orientation in the XMP data. In a JPEG no browser does, and in a PNG only WebKit does. An orientation in the EXIF data of a WebP turns the picture in WebKit and not in Chromium. `_small_copy` follows EXIF data only.
-- `ImageOps.exif_transpose` writes the EXIF data again. Damaged data then raises a `struct.error`, a `TypeError` or an `AttributeError`. `_small_copy` therefore only reads the orientation and turns the picture itself.
-- Pillow ignores the `gAMA` and `cICP` chunks of a PNG and the `nclx` colors of an AVIF. Browsers use all three. Pillow also cuts 16-bit gray off at 255, so nearly everything becomes white.
+- When `ImageOps.exif_transpose` turns a picture, it writes the EXIF data again. Damaged data then raises a `struct.error`, a `TypeError` or an `AttributeError`, so `_small_copy` keeps the original.
+- Pillow cuts 16-bit gray off at 255, so nearly everything becomes white. `_small_copy` keeps such a picture as it is.
 - Simple Icons answers 403 to the default `User-Agent` of `urllib`.
 
 ## Testing

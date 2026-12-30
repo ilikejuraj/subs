@@ -74,8 +74,8 @@ These pictures are stored as they are:
 
 - Every SVG.
 - A picture whose shorter side has 192 px or less, however long the other side is.
-- A picture whose copy would not be smaller, or cannot be made. A WebP has at most 16,383 px on a side.
-- A picture whose colors would change in the copy. This is one with CMYK colors, 16-bit gray, a color profile that is not RGB, an unusual gamma, or a wide color space that is only named in a PNG or an AVIF. An RGB profile, such as Display P3, goes into the copy.
+- A picture whose copy would not be smaller, or cannot be made. A WebP has at most 16,383 px on a side, and Pillow cannot turn a photo with damaged EXIF data.
+- A picture whose colors would change in the copy. This is one with CMYK colors, 16-bit gray, or a color profile that is not RGB. An RGB profile, such as Display P3, goes into the copy.
 
 The existing `image_url` column holds the icon field. Its validation must also accept a website.
 
