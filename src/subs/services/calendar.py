@@ -2,18 +2,14 @@ from collections.abc import Iterable
 from datetime import date, timedelta
 
 from dateutil.relativedelta import relativedelta
-from flask import current_app
 from icalendar import Calendar, Event
 
 from subs.models.subscription import Subscription
 from subs.repositories.subscription import get_all_subscriptions
-from subs.services.subscription import get_access_renewals, local_today
+from subs.services.subscription import get_access_renewals
 
 
-def get_calendar_ics(as_of: date | None = None) -> bytes:
-    if as_of is None:
-        as_of = local_today(current_app.config["TIMEZONE"])
-
+def get_calendar_ics(as_of: date) -> bytes:
     range_end = as_of + relativedelta(months=12)
     calendar = build_calendar(
         get_all_subscriptions(),

@@ -3,7 +3,6 @@ from datetime import date, datetime, timedelta, tzinfo
 from decimal import Decimal
 
 from dateutil.relativedelta import relativedelta
-from flask import current_app
 from sqlalchemy.exc import IntegrityError
 
 from subs.extensions import db
@@ -88,7 +87,7 @@ def update_subscription(
     cost: Decimal,
     url: str | None,
     image_url: str | None,
-    as_of: date | None = None,
+    as_of: date,
 ) -> Subscription:
     subscription = require_subscription(subscription_id)
     _ensure_service_is_unique(service, subscription_id)
@@ -96,9 +95,7 @@ def update_subscription(
     if subscription.active or active:
         end_date = None
         if not active:
-            _, end_date = get_billing_and_expiration_date(
-                start_date, billing_period, billing_interval, billing_date_offset, as_of
-            )
+            end_date = get_end_date(start_date, billing_period, billing_interval, billing_date_offset, as_of)
         subscription.active = active
         subscription.start_date = start_date
         subscription.end_date = end_date
@@ -176,25 +173,20 @@ def get_access_renewals(
     )
 
 
-def get_billing_and_expiration_date(
+def get_end_date(
     start_date: date,
     billing_period: BillingPeriod,
     billing_interval: int,
     offset: int,
-    as_of: date | None = None,
-) -> tuple[date, date]:
-    if as_of is None:
-        as_of = local_today(current_app.config["TIMEZONE"])
-
+    as_of: date,
+) -> date:
     index = _first_renewal_index(
         start_date,
         billing_period,
         billing_interval,
         as_of + timedelta(days=1),
     )
-    billing_date = _renewal_at(start_date, billing_period, billing_interval, index)
-
-    return billing_date, billing_date + timedelta(days=offset)
+    return _renewal_at(start_date, billing_period, billing_interval, index) + timedelta(days=offset)
 
 
 def local_today(timezone: tzinfo, now: datetime | None = None) -> date:

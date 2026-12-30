@@ -6,7 +6,7 @@ import pytest
 from subs.models.enums.billing_period import BillingPeriod
 from subs.services.subscription import (
     get_access_renewals,
-    get_billing_and_expiration_date,
+    get_end_date,
     get_next_access_date,
     local_today,
 )
@@ -66,17 +66,11 @@ def test_initial_payment_and_shifted_access_selection(offset: int, as_of: date, 
     [(-5, date(2026, 3, 26)), (5, date(2026, 4, 5))],
 )
 def test_cancellation_skips_today_charge_and_applies_signed_access_offset(offset: int, expiration: date) -> None:
-    assert get_billing_and_expiration_date(date(2026, 1, 31), BillingPeriod.MONTH, 1, offset, date(2026, 2, 28)) == (
-        date(2026, 3, 31),
-        expiration,
-    )
+    assert get_end_date(date(2026, 1, 31), BillingPeriod.MONTH, 1, offset, date(2026, 2, 28)) == expiration
 
 
 def test_cancellation_before_start_keeps_first_future_charge() -> None:
-    assert get_billing_and_expiration_date(date(2026, 9, 10), BillingPeriod.MONTH, 1, 0, date(2026, 9, 9)) == (
-        date(2026, 9, 10),
-        date(2026, 9, 10),
-    )
+    assert get_end_date(date(2026, 9, 10), BillingPeriod.MONTH, 1, 0, date(2026, 9, 9)) == date(2026, 9, 10)
 
 
 def test_range_and_as_of_boundaries_are_inclusive() -> None:

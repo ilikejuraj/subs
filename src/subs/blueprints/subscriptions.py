@@ -77,6 +77,7 @@ def update_subscription_route(subscription_id: int) -> Response | tuple[str, int
             updated = update_subscription(
                 subscription_id=subscription_id,
                 active=cast(bool, form.active.data),
+                as_of=local_today(current_app.config["TIMEZONE"]),
                 **form.service_values(),
             )
         except DuplicateSubscriptionError:
