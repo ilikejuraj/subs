@@ -31,9 +31,11 @@ const editorAddress = (link: HTMLAnchorElement | null): string | null =>
 
 /** Null when the server answers with anything but an editor, such as the login page. */
 const loadEditor = async (address: string): Promise<HTMLFormElement | null> => {
-  const response = await fetch(address, { cache: "no-store" }).catch(() => null);
-  if (!response?.ok) return null;
-  const page = new DOMParser().parseFromString(await response.text(), "text/html");
+  const html = await fetch(address, { cache: "no-store" })
+    .then((response) => (response.ok ? response.text() : null))
+    .catch(() => null);
+  if (html === null) return null;
+  const page = new DOMParser().parseFromString(html, "text/html");
   return find("#subscription-editor[open] form", HTMLFormElement, page);
 };
 
