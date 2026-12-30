@@ -19,7 +19,7 @@ Facts found while planning the overhaul that the code does not make obvious. `CL
 - **Editing a cancelled subscription ignores billing fields.** The update route restores the saved values before validation, and the service ignores them again.
 - **Dropping a column needs two releases.** First mark it `deferred=True`, so the running code no longer reads it. A later release drops it. Inserts still name the column, so adding a subscription can fail during the minute of the second deploy.
 - **Renewals count from the original charge date,** never from the previous renewal. A subscription from 31 January renews on 28 February and then on 31 March.
-- **The access date and the billing date differ** when the offset is not zero. Today the dashboard and the calendar feed both show access dates. In the new UI the page shows the billing date and mentions the access date in a note. `Schedule.next_access_date` with an offset of 0 returns the next billing date.
+- **The access date and the billing date differ** when the offset is not zero. The page shows the billing date and mentions the access date in a note. The calendar feed shows access dates. `Schedule.billing_dates` lists billing dates, and `Schedule.next_access_date` finds the next access date.
 - **A cancelled subscription keeps its cost** but does not count in totals or shares.
 - **Whole-percent shares can show 0%.** A 7€ yearly charge in a 1,942€ year does. Layouts must handle it.
 - **Monthly cost is yearly cost divided by 12.** Weeks count as 52 a year and days as 365.
@@ -29,12 +29,14 @@ Facts found while planning the overhaul that the code does not make obvious. `CL
 
 - `<input type="date">` accepts only `YYYY-MM-DD` as its value. Any other format becomes an empty field, and the server then reports a missing date.
 - iOS zooms the page when a focused input has text under 16 px.
+- Safari repeats a POST when a page that answered one is reloaded, even after `history.replaceState` changed its address. A form must therefore post to an address that can also be opened.
+- A dialog's `close` event arrives a few milliseconds after `close()`. By then the address can already belong to the next editor.
 - Many service icons are black on transparent. Put icons on a light tile in dark mode.
 
 ## Testing
 
 - The tests replace the repository with a list, so they never run a query. A test that loads `/` without the `repository` fixture tries to reach PostgreSQL. Once `/` is public, several login tests need that fixture.
-- `control-subs` contains asset paths, the dashboard heading, and a rule for "logged in" that the new UI and guest access change. It also cannot show true phone widths, dark mode, or a page without JavaScript.
+- `control-subs` contains a rule for "logged in" that guest access changes. It drives only Chromium, so check Safari's behavior with Playwright's WebKit in a separate script.
 - Two copies of the page or the calendar feed are never identical. Every launch has a new port and calendar token, every form has a CSRF token, and every calendar event has a `DTSTAMP`. Remove those before you compare. Make both copies on the same day, because the seed and the next dates depend on today.
 - The date logic has strong tests. Trust `tests/test_recurrence.py` when you refactor it.
 - `verify-subs` finds elements by label and by the ids `#subscription-editor` and `#save-subscription`. A new UI must update `.claude/skills/verify-subs/features/` in the same pull request.

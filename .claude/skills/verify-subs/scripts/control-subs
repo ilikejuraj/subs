@@ -207,6 +207,7 @@ def launch(args: argparse.Namespace) -> None:
         "evidence": str(EVIDENCE_ROOT / time.strftime("%Y%m%d-%H%M%S")),
         "head": checked(["git", "rev-parse", "--short", "HEAD"], cwd=REPO).strip(),
         "launched": time.time(),
+        "view": {"width": 1440, "height": 1100, "theme": "light", "javascript": True},
     }
     save_state(state)
     try:
@@ -295,7 +296,7 @@ def start(state: dict, *, seed: bool) -> None:
     flask = ["uv", "run", "--no-sync", "flask", "--app", "app", "run", "--port", str(state["flask_port"])]
     spawn(state, "flask", flask, env)
     wait_until(state, "flask", lambda: http_status(f"{state['url']}/login") == 200)
-    wait_until(state, "vite", lambda: http_status(f"http://127.0.0.1:{state['vite_port']}/assets/js/main.js") == 200)
+    wait_until(state, "vite", lambda: http_status(f"http://127.0.0.1:{state['vite_port']}/assets/main.ts") == 200)
     port_file = RUN / "chromium" / "DevToolsActivePort"
     wait_until(state, "chromium", lambda: port_file.exists() and len(port_file.read_text().splitlines()) > 1)
     state["cdp_port"] = int(port_file.read_text().splitlines()[0])
@@ -368,7 +369,7 @@ def doctor(_args: argparse.Namespace) -> None:
 
         with browser_page(state) as page:
             probe = page.context.new_page()
-            response = probe.goto(f"{VITE_ORIGIN}/assets/js/theme.mjs")
+            response = probe.goto(f"{VITE_ORIGIN}/assets/main.ts")
             port = (response.server_addr() or {}).get("port")
             probe.close()
             checks.append(("browser loads assets from our Vite", port == state["vite_port"], f"port {port}"))
@@ -397,6 +398,7 @@ class browser_page:
             context = browser.contexts[0]
             context.grant_permissions(["clipboard-read", "clipboard-write"], origin=self.state["url"])
             page = context.pages[0]
+            apply_view(page, self.state["view"])
         except BaseException:
             self.playwright.stop()
             raise
@@ -409,6 +411,22 @@ class browser_page:
 
     def __exit__(self, *_exception) -> None:
         self.playwright.stop()
+
+
+def apply_view(page: Page, view: dict) -> None:
+    """Chromium forgets these settings when a command detaches, so every command applies them again."""
+    page.set_viewport_size({"width": view["width"], "height": view["height"]})
+    page.emulate_media(color_scheme=view["theme"])
+    page.context.new_cdp_session(page).send("Emulation.setScriptExecutionDisabled", {"value": not view["javascript"]})
+
+
+def change_view(**changes) -> None:
+    state = load_state()
+    state["view"] |= changes
+    save_state(state)
+    with browser_page(state) as page:
+        size = f"{page.evaluate('innerWidth')}x{page.evaluate('innerHeight')}"
+    print(f"view: {size}, {state['view']['theme']}, JavaScript {'on' if state['view']['javascript'] else 'off'}")
 
 
 def find(page: Page, args: argparse.Namespace) -> Locator:
@@ -446,8 +464,8 @@ def login(page: Page, args: argparse.Namespace) -> None:
     page.goto(f"{load_state()['url']}/login")
     if page.url.endswith("/login"):
         page.get_by_label("Passphrase").fill(PASSPHRASE)
-        page.locator('form [type="submit"]').click()
-    expect(page.get_by_role("heading", name="Subscription dashboard")).to_be_visible()
+        page.get_by_role("button", name="Log in").click()
+    expect(page.get_by_role("group", name="Sort by")).to_be_visible()
     settle(page, args)
 
 
@@ -503,8 +521,9 @@ def check(page: Page, args: argparse.Namespace) -> None:
 
 @drive
 def rows(page: Page, _args: argparse.Namespace) -> None:
-    """Print the visible subscriptions in display order, from the table or the mobile cards."""
-    for item in page.locator("[data-subscription-id]").locator("visible=true").all():
+    """Print the next charge, then the list with its headings and dates, in display order."""
+    parts = page.locator("[data-subscription-id], .list h2, .list time").locator("visible=true")
+    for item in parts.all():
         print(" | ".join(part.strip() for part in item.inner_text().splitlines() if part.strip()))
 
 
@@ -513,24 +532,25 @@ def clipboard(page: Page, _args: argparse.Namespace) -> None:
     print(page.evaluate("navigator.clipboard.readText()"))
 
 
-@drive
-def resize(page: Page, args: argparse.Namespace) -> None:
-    session = page.context.new_cdp_session(page)
-    window = session.send("Browser.getWindowForTarget")["windowId"]
-    session.send(
-        "Browser.setWindowBounds", {"windowId": window, "bounds": {"width": args.width, "height": args.height}}
-    )
-    page.wait_for_timeout(200)
-    print(f"viewport: {page.evaluate('innerWidth')}x{page.evaluate('innerHeight')}")
+def resize(args: argparse.Namespace) -> None:
+    change_view(width=args.width, height=args.height)
+
+
+def theme(args: argparse.Namespace) -> None:
+    change_view(theme=args.name)
+
+
+def javascript(args: argparse.Namespace) -> None:
+    change_view(javascript=args.setting == "on")
 
 
 @drive
 def proof(page: Page, args: argparse.Namespace) -> None:
     state = load_state()
     base = Path(state["evidence"]) / args.name
-    header = f"url: {page.url}\ntitle: {page.title()}\ncommit: {state['head']}\nviewport width: {page.evaluate('innerWidth')}\n\n"
+    header = f"url: {page.url}\ntitle: {page.title()}\ncommit: {state['head']}\nview: {json.dumps(state['view'])}\n\n"
     base.with_suffix(".aria.txt").write_text(header + page.locator("body").aria_snapshot() + "\n")
-    page.screenshot(path=base.with_suffix(".png"))
+    page.screenshot(path=base.with_suffix(".png"), animations="disabled")
     print(f"saved: {base}.aria.txt\nsaved: {base}.png")
 
 
@@ -613,6 +633,10 @@ def parse() -> argparse.Namespace:
     resizing = add("resize", resize)
     resizing.add_argument("width", type=int)
     resizing.add_argument("height", type=int)
+    add("theme", theme).add_argument("name", choices=["light", "dark"])
+    add("javascript", javascript, help="takes effect with the next page load").add_argument(
+        "setting", choices=["on", "off"]
+    )
     add("proof", proof).add_argument("name")
     feeding = add("feed", feed)
     feeding.add_argument("--path")
