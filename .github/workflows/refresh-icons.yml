@@ -31,7 +31,8 @@ jobs:
       - name: Look up every icon
         # Everyone can read this log, so it shows only how many icons were found, and no names.
         run: |
-          uv run --locked --no-dev flask --app app refresh-icons | sed 's/.*: //' | sort | uniq -c
+          uv run --locked --no-dev flask --app app refresh-icons |
+            grep -oE '(icon found|nothing found, kept its icon|nothing found, shows letters)$' | sort | uniq -c
         # GitHub runs this shell with pipefail, so a failing command is not hidden by the pipe.
         shell: bash
         env:
