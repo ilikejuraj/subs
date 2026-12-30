@@ -10,11 +10,13 @@ from pathlib import Path
 
 import pytest
 from conftest import Repository
+from factories import make_subscription
+from flask import Flask
 from flask.testing import FlaskClient
 from PIL import Image, ImageDraw
 
 from subs.services import icons
-from subs.services.icons import find_icon, read_icon
+from subs.services.icons import Icon, find_icon, read_icon
 
 SVG = "image/svg+xml"
 HALVES = '<path fill="{}" d="M0 0h4v8H0z"/><path fill="{}" d="M4 0h4v8H4z"/>'
@@ -415,4 +417,80 @@ def test_save_succeeds_when_every_source_fails(
     assert sources.requests
     (saved,) = repository.rows
     assert (saved.service, saved.icon, saved.icon_color) == ("Netflix", None, None)
+    repository.commit.assert_called_once_with()
+
+
+def _refresh(app: Flask, repository: Repository, found: dict[tuple[str, str | None], str]) -> list[str]:
+    """Run the command while only the listed names and icon fields have an icon, each with its color."""
+
+    def find(service: str, icon_field: str | None) -> Icon | None:
+        color = found.get((service, icon_field))
+        return Icon(f"data:{color}", color) if color else None
+
+    repository.find_icon.side_effect = find
+    result = app.test_cli_runner().invoke(args=["refresh-icons"])
+    assert result.exit_code == 0, result.output
+    return result.output.splitlines()
+
+
+def test_refresh_icons_stores_what_it_finds(app: Flask, repository: Repository) -> None:
+    link = "https://example.com/logo.png?key=private"
+    repository.rows += [
+        make_subscription(id=1, service="Netflix", image_url=None),
+        make_subscription(id=2, service="Radio", image_url=link, icon="data:old", icon_color="#ff0000"),
+        make_subscription(id=3, service="Voyo", image_url=None, url="https://www.voyo.sk/account?id=5"),
+    ]
+
+    lines = _refresh(
+        app, repository, {("Netflix", None): "#000001", ("Radio", link): "#000002", ("Voyo", "voyo.sk"): "#000003"}
+    )
+
+    assert lines == [
+        "Netflix: icon found",
+        "Radio: icon found",
+        "Voyo: icon found on the website of its old link, now in the icon field",
+    ]
+    assert [(row.image_url, row.icon, row.icon_color) for row in repository.rows] == [
+        (None, "data:#000001", "#000001"),
+        (link, "data:#000002", "#000002"),
+        ("voyo.sk", "data:#000003", "#000003"),
+    ]
+
+
+def test_refresh_icons_changes_nothing_when_lookups_fail(app: Flask, repository: Repository) -> None:
+    repository.rows += [
+        make_subscription(id=1, service="Stored by name", image_url=None, icon="data:old", icon_color="#ff0000"),
+        make_subscription(id=2, service="Stored link", icon="data:old", icon_color="#ff0000"),
+        make_subscription(id=3, service="Broken link"),
+        make_subscription(id=4, service="Old website fails", image_url=None),
+        make_subscription(id=5, service="No old link", image_url=None, url=None),
+        make_subscription(id=6, service="Not a website", image_url=None, url="http://localhost:5000/"),
+    ]
+    before = [dict(vars(row)) for row in repository.rows]
+
+    # The website of an old link has an icon, but only a service without an icon and an icon field needs it.
+    website_icons: dict[tuple[str, str | None], str] = {
+        (name, "netflix.com"): "#000001" for name in ("Stored by name", "Stored link", "Broken link")
+    }
+    lines = _refresh(app, repository, website_icons)
+
+    assert lines == [
+        "Stored by name: nothing found, kept its icon",
+        "Stored link: nothing found, kept its icon",
+        "Broken link: nothing found, shows letters",
+        "Old website fails: nothing found, shows letters",
+        "No old link: nothing found, shows letters",
+        "Not a website: nothing found, shows letters",
+    ]
+    assert [vars(row) for row in repository.rows] == before
+
+
+def test_refresh_icons_saves_each_subscription_on_its_own(app: Flask, repository: Repository) -> None:
+    repository.rows += [make_subscription(id=1), make_subscription(id=2, service="Nebula")]
+    repository.find_icon.side_effect = [Icon("data:new", "#000001"), KeyboardInterrupt]
+
+    result = app.test_cli_runner().invoke(args=["refresh-icons"])
+
+    assert result.exit_code != 0
+    assert repository.rows[0].icon == "data:new"
     repository.commit.assert_called_once_with()

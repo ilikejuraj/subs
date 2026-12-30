@@ -14,11 +14,18 @@ from queue import Empty, SimpleQueue
 from threading import Thread
 from typing import cast
 from urllib import request
+from urllib.parse import urlsplit
 from xml.etree import ElementTree
 
+import click
 import resvg_py
+from flask.cli import with_appcontext
 from PIL import Image
 from werkzeug.urls import iri_to_uri
+
+from subs.extensions import db
+from subs.models.subscription import Subscription
+from subs.repositories import subscription as subscription_repository
 
 type Rgb = tuple[int, int, int]
 
@@ -81,6 +88,30 @@ def find_icon(service: str, icon_field: str | None) -> Icon | None:
         return found.get(timeout=TIME_LIMIT_SECONDS)
     except Empty:
         return None
+
+
+@click.command("refresh-icons")
+@with_appcontext
+def refresh_icons() -> None:
+    """Look up the icon of every subscription again."""
+    for subscription in subscription_repository.get_all_subscriptions():
+        click.echo(f"{subscription.service}: {_refresh_icon(subscription)}")
+
+
+def _refresh_icon(subscription: Subscription) -> str:
+    result = "icon found"
+    icon = find_icon(subscription.service, subscription.image_url)
+    if icon is None and subscription.icon is None and not subscription.image_url:
+        website = (urlsplit(subscription.url or "").hostname or "").removeprefix("www.")
+        if is_website(website) and (icon := find_icon(subscription.service, website)):
+            subscription.image_url = website
+            result = "icon found on the website of its old link, now in the icon field"
+    if icon is None:
+        return "nothing found, kept its icon" if subscription.icon else "nothing found, shows letters"
+    subscription.icon = icon.data_uri
+    subscription.icon_color = icon.color
+    db.session.commit()  # one at a time, so an interrupted run loses nothing
+    return result
 
 
 def is_website(icon_field: str) -> bool:
