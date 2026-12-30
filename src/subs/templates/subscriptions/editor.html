@@ -5,17 +5,14 @@
 {% set focus = editor.focus %}
 {% if editor.subscription_id is none %}
   {% set address = url_for("subscriptions.new_subscription") %}
-  {% set action = url_for("subscriptions.add_subscription") %}
 {% else %}
   {% set address = url_for("subscriptions.get_subscription", subscription_id=editor.subscription_id) %}
-  {% set action = url_for("subscriptions.update_subscription_route", subscription_id=editor.subscription_id) %}
 {% endif %}
 
 <form
   method="post"
-  action="{{ action }}"
+  action="{{ address }}"
   novalidate
-  data-address="{{ address }}"
   data-preview="{{ url_for('subscriptions.preview_subscription', id=editor.subscription_id) }}"
   {% if editor.saved_as_cancelled %}data-saved-as-cancelled{% endif %}
 >

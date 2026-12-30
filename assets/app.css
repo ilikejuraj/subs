@@ -187,7 +187,7 @@ h1 span { display: block; padding-top: 2px; font-size: 21px; font-weight: 600; l
   color: var(--soft);
   font-weight: 500;
 }
-.sort span { margin: 0 -7px; padding: 6px 7px; border-radius: 10px; }
+.sort span { margin: 0 -7px; padding: 5px 7px; border-radius: 10px; }
 .sort [aria-current] { color: var(--paper); font-weight: 600; }
 .sort [aria-current] span { background: var(--ink); }
 
@@ -453,7 +453,7 @@ a.row, footer a, .delete { position: relative; isolation: isolate; }
   .agenda, .grid { grid-template-columns: minmax(0, 1fr) 290px; column-gap: 56px; }
   .row { grid-template: none / 36px minmax(0, 1fr) 172px 110px 134px 72px; min-height: 56px; }
   .per-month { grid-template-columns: 36px minmax(0, 1fr) 110px 172px 134px 72px; }
-  .row > * { grid-area: auto; align-self: center; }
+  .row > [class] { grid-area: auto; align-self: center; }
   .row :is(.category, .payment) { display: block; }
   .row .schedule { text-align: left; }
   .row .schedule::first-letter { text-transform: uppercase; }

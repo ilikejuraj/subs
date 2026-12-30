@@ -69,7 +69,7 @@ def get_subscription(subscription_id: int) -> str:
     return render_dashboard(editor=edit_editor(form, subscription, asks_to_delete="delete" in request.args))
 
 
-@bp.post("/subscriptions/<int:subscription_id>/update")
+@bp.post("/subscriptions/<int:subscription_id>")
 def update_subscription_route(subscription_id: int) -> Response | tuple[str, int]:
     subscription = require_subscription(subscription_id)
     form = UpdateSubscriptionForm(formdata=with_locked_values(request.form, subscription))

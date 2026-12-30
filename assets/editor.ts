@@ -3,6 +3,7 @@ import { find, need } from "./dom";
 const TYPING_PAUSE_MS = 200;
 const PREVIEW_FIELDS = ["service", "start_date", "billing_interval", "billing_period", "billing_date_offset"];
 const OPENED_HERE = "editor";
+const CLOSED_BY_HISTORY = "history";
 
 type Preview = Record<"letters" | "next_charges" | "end_date", string | null>;
 
@@ -106,7 +107,7 @@ const setLocked = async (form: HTMLFormElement, locked: boolean): Promise<void> 
   details.disabled = locked;
   if (!locked || form.dataset.savedAsCancelled === undefined) return;
   // Still cancelled, so the server keeps the saved details. Show those instead of what was typed meanwhile.
-  const saved = await loadEditor(form.dataset.address ?? "");
+  const saved = await loadEditor(form.action);
   if (saved && details.disabled) {
     details.replaceChildren(...need("#billing-details", HTMLFieldSetElement, saved).childNodes);
     await requestPreview(form);
@@ -131,13 +132,16 @@ export const initEditor = (dialog: HTMLDialogElement): void => {
     if (!dialog.contains(form)) dialog.replaceChildren(form);
     if (!dialog.matches(":modal")) {
       dialog.removeAttribute("open");
+      dialog.returnValue = "";
       dialog.showModal();
     }
     dialog.scrollTop = 0;
     const target = find("[autofocus]", HTMLElement, form);
     const canStartTyping = matchMedia("(hover: hover)").matches && location.pathname === "/subscriptions/add";
     const service = need("[name=service]", HTMLInputElement, form);
-    (canStartTyping && target?.id === "editor-title" ? service : target)?.focus();
+    const focused = canStartTyping && target?.id === "editor-title" ? service : target;
+    focused?.focus();
+    focused?.scrollIntoView({ block: "nearest" }); // focusing again what showModal focused does not scroll
   };
 
   const showAddress = async (address: string): Promise<void> => {
@@ -175,12 +179,12 @@ export const initEditor = (dialog: HTMLDialogElement): void => {
 
   addEventListener("popstate", () => {
     if (isEditorPath(location.pathname)) void showAddress(currentAddress());
-    else dialog.close();
+    else dialog.close(CLOSED_BY_HISTORY);
   });
 
   dialog.addEventListener("close", () => {
     dialog.replaceChildren();
-    if (!isEditorPath(location.pathname)) return;
+    if (dialog.returnValue === CLOSED_BY_HISTORY) return;
     if (history.state === OPENED_HERE) history.back();
     else history.replaceState(null, "", "/");
   });
@@ -213,10 +217,5 @@ export const initEditor = (dialog: HTMLDialogElement): void => {
     }
   });
 
-  if (dialog.open) {
-    const form = need("form", HTMLFormElement, dialog);
-    // A rejected form is at the address it was posted to, which cannot be reloaded.
-    if (!isEditorPath(location.pathname)) history.replaceState(null, "", form.dataset.address);
-    open(form);
-  }
+  if (dialog.open) open(need("form", HTMLFormElement, dialog));
 };

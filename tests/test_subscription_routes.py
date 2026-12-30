@@ -114,7 +114,7 @@ def test_edit_saves_all_fields_and_reloads_editor(authenticated_client: FlaskCli
     )
 
     response = authenticated_client.post(
-        "/subscriptions/1/update", data=data | {"id": "99", "end_date": "1900-01-01"}, follow_redirects=True
+        "/subscriptions/1", data=data | {"id": "99", "end_date": "1900-01-01"}, follow_redirects=True
     )
 
     assert [item.status_code for item in response.history] == [302]
@@ -139,8 +139,8 @@ def test_edit_saves_all_fields_and_reloads_editor(authenticated_client: FlaskCli
 
     editor = read_editor(authenticated_client.get("/subscriptions/1"))
     assert editor.submitted_values() == data
-    assert editor.attributes["action"] == "/subscriptions/1/update"
-    assert editor.attributes["data-address"] == "/subscriptions/1"
+    # The form posts to the editor's own address, so a reload after an error still works.
+    assert editor.attributes["action"] == "/subscriptions/1"
     assert editor.find("button", formaction="/subscriptions/1/remove")
 
 
@@ -172,7 +172,7 @@ def test_invalid_edit_preserves_entered_and_saved_values(
     before = dict(vars(saved))
     data = _form_data(service="Unsaved", active="true", cost="sNaN", image_url="https://unsaved.example.com")
 
-    response = authenticated_client.post("/subscriptions/1/update", data=data)
+    response = authenticated_client.post("/subscriptions/1", data=data)
 
     assert _error(response, "cost") == "Enter an amount, like 9.99."
     _assert_details_locked(response, locked=False)
@@ -181,7 +181,7 @@ def test_invalid_edit_preserves_entered_and_saved_values(
     assert editor.find(data_end_date="").text == "2 March 2026"
     # Choosing Cancelled again loads the saved details from this address.
     assert "data-saved-as-cancelled" in editor.attributes
-    assert editor.attributes["data-address"] == "/subscriptions/1"
+    assert editor.attributes["action"] == "/subscriptions/1"
     assert _saved_form(authenticated_client) == _form_data(active="false")
     assert vars(saved) == before
     repository.commit.assert_not_called()
@@ -191,14 +191,14 @@ def test_invalid_status_is_rejected(authenticated_client: FlaskClient, repositor
     saved = make_subscription()
     repository.rows.append(saved)
 
-    response = authenticated_client.post("/subscriptions/1/update", data=_form_data(active="paused"))
+    response = authenticated_client.post("/subscriptions/1", data=_form_data(active="paused"))
 
     assert _error(response, "active")
     assert saved.active is True
     repository.commit.assert_not_called()
 
 
-@pytest.mark.parametrize("path", ["/subscriptions/add", "/subscriptions/1/update"])
+@pytest.mark.parametrize("path", ["/subscriptions/add", "/subscriptions/1"])
 def test_duplicate_name_is_rejected_including_cancelled_records(
     authenticated_client: FlaskClient, repository: Repository, path: str
 ) -> None:
@@ -220,7 +220,7 @@ def test_cancel_uses_submitted_schedule(app: Flask, authenticated_client: FlaskC
     today = local_today(app.config["TIMEZONE"])
 
     response = authenticated_client.post(
-        "/subscriptions/1/update",
+        "/subscriptions/1",
         data=_form_data(active="false", start_date=today.isoformat(), billing_date_offset="5"),
     )
 
@@ -236,7 +236,7 @@ def test_reactivate_clears_expiration(authenticated_client: FlaskClient, reposit
     saved = make_subscription(active=False, end_date=date(2026, 3, 2))
     repository.rows.append(saved)
 
-    response = authenticated_client.post("/subscriptions/1/update", data=_form_data(active="true", cost="15"))
+    response = authenticated_client.post("/subscriptions/1", data=_form_data(active="true", cost="15"))
 
     assert response.status_code == 302
     assert saved.active is True
@@ -253,7 +253,7 @@ def test_reactivate_without_javascript_keeps_locked_details(
     before = dict(vars(saved))
 
     submitted = read_editor(authenticated_client.get("/subscriptions/1")).submitted_values() | {"active": "true"}
-    response = authenticated_client.post("/subscriptions/1/update", data=submitted)
+    response = authenticated_client.post("/subscriptions/1", data=submitted)
 
     assert set(submitted) == {"service", "image_url", "active"}
     assert response.status_code == 302
@@ -267,9 +267,7 @@ def test_cancelling_saves_a_changed_cost_and_keeps_the_category(
     repository.rows.append(saved)
 
     submitted = read_editor(authenticated_client.get("/subscriptions/1")).submitted_values()
-    response = authenticated_client.post(
-        "/subscriptions/1/update", data=submitted | {"active": "false", "cost": "11,50"}
-    )
+    response = authenticated_client.post("/subscriptions/1", data=submitted | {"active": "false", "cost": "11,50"})
 
     assert response.status_code == 302
     assert (saved.active, saved.cost, saved.category) == (False, Decimal("11.50"), Category.ESSENTIAL)
@@ -300,7 +298,7 @@ def test_cancelled_edit_preserves_protected_values(
             | data
         )
 
-    response = authenticated_client.post("/subscriptions/1/update", data=data)
+    response = authenticated_client.post("/subscriptions/1", data=data)
 
     assert response.status_code == 302
     assert vars(saved) == before | {"service": "Renamed", "image_url": None}
@@ -316,7 +314,7 @@ def test_posted_link_is_ignored_and_saved_link_is_kept(
     repository.rows.append(saved)
 
     response = authenticated_client.post(
-        "/subscriptions/1/update",
+        "/subscriptions/1",
         data=_form_data(
             service="Renamed",
             image_url="https://changed.example.com/logo.png",
@@ -340,7 +338,7 @@ def test_invalid_cancelled_edit_preserves_errors_and_locked_saved_details(
     before = dict(vars(saved))
 
     response = authenticated_client.post(
-        "/subscriptions/1/update",
+        "/subscriptions/1",
         data={"service": "Unsaved", "active": "false", "image_url": "ftp://invalid.example.com"},
     )
 
@@ -366,7 +364,7 @@ def test_invalid_cancellation_retains_pending_details(
     before = dict(vars(saved))
 
     data = _form_data(active="false", start_date="2026-01-15", billing_interval="3", cost="sNaN")
-    response = authenticated_client.post("/subscriptions/1/update", data=data)
+    response = authenticated_client.post("/subscriptions/1", data=data)
 
     assert _error(response, "cost") == "Enter an amount, like 9.99."
     _assert_details_locked(response, locked=True)
@@ -413,7 +411,7 @@ def test_delete_is_post_only_and_removes_record(authenticated_client: FlaskClien
 
 @pytest.mark.parametrize(
     ("method", "path"),
-    [("GET", "/subscriptions/404"), ("POST", "/subscriptions/404/update"), ("POST", "/subscriptions/404/remove")],
+    [("GET", "/subscriptions/404"), ("POST", "/subscriptions/404"), ("POST", "/subscriptions/404/remove")],
 )
 def test_missing_record_redirects_with_error(
     authenticated_client: FlaskClient, repository: Repository, method: str, path: str
@@ -435,7 +433,7 @@ class _UniqueViolation(Exception):
     ("path", "cause", "message"),
     [
         ("/subscriptions/add", _UniqueViolation(), b"Changed is already on your list."),
-        ("/subscriptions/1/update", Exception("check"), b"violates a database constraint"),
+        ("/subscriptions/1", Exception("check"), b"violates a database constraint"),
     ],
 )
 def test_failed_commit_rolls_back_and_returns_useful_error(
