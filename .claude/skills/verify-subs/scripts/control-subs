@@ -632,8 +632,9 @@ def parse() -> argparse.Namespace:
     add("cleanup", cleanup)
     add("login", login)
     add("goto", goto, then).add_argument("path")
-    add("back", back, then)
-    add("forward", forward, then)
+    # Without --then-text: waiting for it hangs when Chromium restores a stored page.
+    add("back", back)
+    add("forward", forward)
     add("reload", reload, then)
     add("click", click, target, then)
     add("fill", fill, target).add_argument("--value", required=True)

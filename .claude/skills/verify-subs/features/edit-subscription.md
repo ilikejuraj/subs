@@ -24,9 +24,9 @@ Preconditions:
 - Logged in, and `Verify Radio` exists as created by the [add recipe](./add-subscription.md).
 
 - **Open and close.** Run `$S click --role link --name "Verify Radio" --loose --then-text "Edit"`. It ends `at: /subscriptions/<id>`. Close it in four ways. Each one ends `at: /`, and `forward` opens it again:
-  - `$S press Escape`, `$S check --css '#subscription-editor[open]' --absent`, `$S forward --then-text "Edit"`
-  - `$S back`, `$S check --css '#subscription-editor[open]' --absent`, `$S forward --then-text "Edit"`
-  - `$S click --role link --name Close`, `$S check --css '#subscription-editor[open]' --absent`, `$S forward --then-text "Edit"`
+  - `$S press Escape`, `$S check --css '#subscription-editor[open]' --absent`, `$S forward`, `$S check --css '#subscription-editor[open]'`
+  - `$S back`, `$S check --css '#subscription-editor[open]' --absent`, `$S forward`, `$S check --css '#subscription-editor[open]'`
+  - `$S click --role link --name Close`, `$S check --css '#subscription-editor[open]' --absent`, `$S forward`, `$S check --css '#subscription-editor[open]'`
   - `$S click --css body`, `$S check --css '#subscription-editor[open]' --absent`. This clicks the middle of the page, which is outside the editor at 1440 px.
 - **Direct address.** Run `$S goto /subscriptions/1`, then `$S check --label Service --value Netflix`. Run `$S press Escape`. It ends `at: /`.
 - **Unknown address.** Run `$S goto /subscriptions/999 --then-text "That subscription could not be found."`. It ends `at: /`.
@@ -43,8 +43,9 @@ Preconditions:
   - `$S click --role link --name "Verify Radio" --loose --then-text "Edit"`
   - `$S check --label "Cost in €" --disabled`
   - `$S fill --label Service --value "Verify Radio 2"`
+  - `$S fill --label Icon --value http://localhost:5173/.claude/skills/verify-subs/fixtures/icon.svg`
   - `$S click --css '#save-subscription' --then-text "Verify Radio 2 saved"`
-  - `$S sql "SELECT * FROM subscriptions WHERE service = 'Verify Radio 2'" --save edit-locked`: only the name changed.
+  - `$S sql "SELECT * FROM subscriptions WHERE service = 'Verify Radio 2'" --save edit-locked`: only the name and `image_url` changed.
 - **Reactivate.** Run:
   - `$S click --role link --name "Verify Radio 2" --loose --then-text "Edit"`
   - `$S click --text Active --within '#subscription-editor'`

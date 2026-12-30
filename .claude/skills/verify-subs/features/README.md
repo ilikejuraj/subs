@@ -19,6 +19,7 @@ This directory is the maintained source for verifying what a Subs user can see a
 
 ## Proof and skip reporting
 
+- Exit 0 is not a pass. Compare every printed value with the recipe, and open every proof.
 - Save a `proof` after the action, and confirm mutations with `sql`.
 - Name proofs after the sub-feature ID, such as `add-save`.
 - If an entry point cannot be reached, report the command and the unmet precondition. Do not count it as verified through another entry point.

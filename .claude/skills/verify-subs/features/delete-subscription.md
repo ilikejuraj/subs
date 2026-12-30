@@ -22,7 +22,7 @@ Preconditions:
 - **Keep.** Run `$S click --role link --name Keep`, then `$S check --css '#delete-question' --absent`. The editor stays open at `/subscriptions/<id>`. Run `$S sql "SELECT count(*) FROM subscriptions WHERE service = 'Verify Radio'" --save delete-keep`: `1`.
 - **Delete.** Run `$S click --role link --name "Delete subscription" --then-text "Delete Verify Radio? You can't undo this."`, then `$S click --role button --name Delete --then-text "Verify Radio deleted"` and `$S proof delete-confirm`.
 - **Confirm.** Run `$S sql "SELECT service FROM subscriptions ORDER BY service" --save delete-confirm`: only the four subscriptions of the seed. `$S feed` no longer lists it.
-- **Direct address.** Run `$S goto '/subscriptions/1?delete=1' --then-text "Delete Netflix? You can't undo this."`, then `$S check --css '#delete-question a:focus'`: `Keep` has the focus. Run `$S press Escape`. It ends `at: /`, and nothing is deleted.
+- **Direct address.** Run `$S goto '/subscriptions/1?delete=1' --then-text "Delete Netflix? You can't undo this."`, then `$S check --css '#delete-question a:focus'`: `Keep` has the focus. Run `$S press Escape`. It ends `at: /`. Run `$S check --role link --name Netflix --loose`: nothing was deleted.
 - **Without JavaScript.** Each step loads a page. Add Verify Radio again:
   - `$S javascript off` and `$S goto /subscriptions/add`
   - `$S fill --label Service --value "Verify Radio"`

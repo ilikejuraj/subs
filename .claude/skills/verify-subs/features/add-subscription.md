@@ -42,9 +42,9 @@ Preconditions:
   - `$S check --css '#subscription-editor .icon img'`
   - `$S proof add-icon`: the tile is red.
 - **Save.** Run `$S click --css '#save-subscription' --then-text "Verify Radio added"`. It ends `at: /`.
-- **Notification.** It disappears after 3 seconds, and its live region stays in the page. Run `$S check --css '#notifications[role=status] .toast' --absent`.
+- **Notification.** It disappears by itself, and its live region stays in the page. Run `$S check --css '#notifications[role=status] .toast' --absent`, then `$S check --css 'body:has(> #notifications[role=status]):not(:has(.toast))'`.
 - **Confirm.** Run `$S goto '/?sort=name'` and `$S rows`: under `Active`, Verify Radio has a month end as its date and costs 9.99€, and its access renews two days later. Return with `$S goto /`. Run `$S sql "SELECT * FROM subscriptions WHERE service = 'Verify Radio'" --save add-save`.
-- **Proof.** Run `$S proof add-save`. The list shows the icon.
+- **Proof.** Run `$S check --css 'a.row:has-text("Verify Radio") .icon img'`: its row shows the icon. Run `$S proof add-save`.
 - **Without JavaScript.** Verify Radio still exists, and saving it again would report a duplicate. Delete it first:
   - `$S goto /`
   - `$S click --role link --name "Verify Radio" --loose --then-text "Edit"`
