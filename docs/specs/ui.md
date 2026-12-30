@@ -22,6 +22,15 @@ The header on seven different days, in light and dark mode.
 
 Pointing tints, pressing deepens the tint, and selected is filled. [notes.md](../prototypes/a2-agenda/notes.md) has the details and the two ideas that lost. The finished styles are in [states/fill.css](../prototypes/a2-agenda/states/fill.css).
 
+The fill of the status and the category is one highlight that slides to the new choice. With reduced motion it does not slide.
+
+## Where the app differs from the prototype
+
+- The status and category highlight slides, and the three categories have the same width.
+- A cancelled subscription is gray, but its category keeps its full color.
+- Every date in the list has the same weight. In the prototype, nearer dates are bolder.
+- The footer says "Made by Juraj".
+
 ## What the build must keep
 
 - iOS Safari may ignore pressed styles unless the page listens for touches. Add an empty `touchstart` listener.

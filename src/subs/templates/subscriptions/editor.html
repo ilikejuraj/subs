@@ -34,7 +34,7 @@
   <div class="fields">
     {% for message in form.form_errors %}<p class="error">{{ message }}</p>{% endfor %}
     {{ text_field(form.service, focus, autocomplete="off") }}
-    {{ text_field(form.image_url, focus, hint="To change it, enter an image link or a website like voyo.sk.", placeholder="Found from the name", inputmode="url", autocomplete="off", autocapitalize="off", spellcheck="false") }}
+    {{ text_field(form.image_url, focus, hint="To change it, enter an image link or a website like example.com.", placeholder="Found from the name", inputmode="url", autocomplete="off", autocapitalize="off", spellcheck="false") }}
 
     {% if editor.subscription_id is not none %}
       <div class="group">

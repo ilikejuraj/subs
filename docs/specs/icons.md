@@ -9,9 +9,12 @@ The first match wins:
 1. The icon field, when you fill it. It takes an image link, or a website such as `voyo.sk`.
 2. An icon in dashboard-icons with the service's name.
 3. An icon in Simple Icons with the service's name.
-4. One or two letters from the name.
+4. The same two sources again without the last word of the name, until one word is left.
+5. One or two letters from the name.
 
 A website in the icon field loads that site's own icon through Google's favicon address.
+
+The last words of a name are often a plan. Apple Music Student finds Apple Music, and ChatGPT Go finds ChatGPT. A shorter name can also match a different product of the same brand. The editor shows the icon before you save, so you can enter a website instead.
 
 A filled icon field never falls back to the name. If its icon does not load, the page shows letters, so you notice.
 
@@ -19,14 +22,14 @@ The server does the lookup when you save and stores a copy of the image. Visitor
 
 ## Why these sources
 
-The service link is gone, so the lookup has only the name to work with. The name finds 48 of the 60 test services. dashboard-icons finds 39 of them, and Simple Icons adds HBO Max, Claude, Cursor, JetBrains, DigitalOcean, Audible, O2, Revolut, and Raycast. Neither needs a credit on the page.
+The service link is gone, so the lookup has only the name to work with. The name finds 49 of the 60 test services. dashboard-icons finds 40 of them, and Simple Icons adds HBO Max, Claude, Cursor, JetBrains, DigitalOcean, Audible, O2, Revolut, and Raycast. Neither needs a credit on the page.
 
-The other 12 need a website in the icon field, and all 12 then get an icon. They are Adobe Creative Cloud, Kindle Unlimited, The New York Times, SkyShowtime, Voyo, SME, Denník N, Bolt Plus, Wolt+, Alza Plus+, Rohlík, and MultiSport.
+The other 11 need a website in the icon field, and all 11 then get an icon. They are Kindle Unlimited, The New York Times, SkyShowtime, Voyo, SME, Denník N, Bolt Plus, Wolt+, Alza Plus+, Rohlík, and MultiSport.
 
 | Source | Services found, of 60 | License | Notes |
 | --- | --- | --- | --- |
 | Simple Icons | 39 | CC0 | One color. Has no Disney+, Microsoft, Adobe, Amazon, ChatGPT, Xbox, or Nintendo |
-| dashboard-icons | 42, or 39 by guessing the file name | Apache-2.0 | Full color, 3,960 SVG files |
+| dashboard-icons | 42, or 40 by guessing the file name | Apache-2.0 | Full color, 3,960 SVG files |
 | selfh.st/icons | 45, or 44 by guessing the file name | CC BY 4.0 | Full color, 7,811 SVG files. Needs a visible credit |
 | svgl | 33 | MIT | |
 | Iconify logos | 27 | CC0 | |
@@ -43,24 +46,25 @@ Two services end up with a blurry icon, because their site icon is under 64 px: 
 
 A license on a catalog does not cover the trademarks in it. Every catalog says so. Showing a logo to identify the service is the normal use.
 
-These counts are from 29 December 2026. The list of 60 is my guess at services you might have. I did not read your database.
+These counts are from 29 December 2026. The 49 and the 40 are from 30 December, when the lookup started to drop the last words of a name. Adobe Creative Cloud finds Adobe since then. The list of 60 is my guess at services you might have. I did not read your database.
 
 ## Guessing the catalog file name
 
-No index file is needed. Make a slug from the name, request it, and try again without a trailing plan word.
+No index file is needed. Make a slug from the name and request it. Then drop the last word and try again, until one word is left.
 
 ```python
-TAIL = r"-(premium|plus|pro|nitro|unlimited|online|one)$"
-
-
 def slugs(name: str) -> list[str]:
     text = unicodedata.normalize("NFKD", name.lower().replace("+", " plus"))
     text = "".join(char for char in text if not unicodedata.combining(char))
-    slug = re.sub(r"[^a-z0-9]+", "-", text).strip("-")
-    return list(dict.fromkeys([slug, re.sub(TAIL, "", slug)]))
+    words = re.findall(r"[a-z0-9]+", text)
+    return ["-".join(words[:count]) for count in range(len(words), 0, -1)]
 ```
 
 Request `https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/<slug>.svg`, then the `webp` folder. For Simple Icons, remove the hyphens and request `https://cdn.simpleicons.org/<slug>`. For a website, request `https://www.google.com/s2/favicons?sz=128&domain=<domain>`. All three return an error for an unknown name.
+
+Ask both catalogs for one slug before you go on to the shorter one. Only Simple Icons has `hbomax`, but dashboard-icons has `hbo`. If dashboard-icons came first for all slugs, HBO Max would get the icon of HBO.
+
+A name of five words has 15 addresses. One request after another took 3.8 to 7.8 seconds for them, so six requests run at the same time. The first icon in the order above wins, not the first that arrives.
 
 ## Storage
 
@@ -124,7 +128,7 @@ A very dark logo is one whose red, green, and blue values are all below 48. It k
 - A failed lookup never blocks a save. The icon stays empty and the page shows letters.
 - A failed `refresh-icons` keeps the icon that is already stored.
 - Skip the lookup when the name and the icon field did not change.
-- Stop after 3 seconds in total. A match by name took 0.2 seconds at the median, and no match took 0.9 seconds. The slowest took 1.7 seconds.
+- Stop after 3 seconds in total. A match by name took 0.3 seconds at the median, and no match took 0.5 seconds. The slowest of 300 lookups took 2.2 seconds.
 - Accept only image content types, and at most 200 KB.
 - Request only `http` and `https` addresses. Only the owner can start a lookup, so private addresses are not blocked. This is a choice, not an oversight. A save needs a CSRF token and the [preview](#editor-preview) needs a header, because another website can send the owner's browser to an address of Subs.
 - Send only the service name or the website.

@@ -467,25 +467,34 @@ def _found_color(service: str, icon_field: str | None = None) -> str | None:
 BY_NAME = {
     "/dashboard/svg/disney-plus.svg": "#000001",
     "/dashboard/webp/disney-plus.webp": "#000002",
-    "/dashboard/svg/disney.svg": "#000003",
-    "/dashboard/webp/disney.webp": "#000004",
-    "/simple/disneyplus": "#000005",
+    "/simple/disneyplus": "#000003",
+    "/dashboard/svg/disney.svg": "#000004",
+    "/dashboard/webp/disney.webp": "#000005",
     "/simple/disney": "#000006",
 }
 
 
-def test_sources_are_asked_in_order_until_one_has_an_icon(sources: Sources) -> None:
+def _paths(*names: str) -> list[str]:
+    """What a lookup asks for these names, in the order of preference."""
+    return [
+        path
+        for name in names
+        for path in (f"/dashboard/svg/{name}.svg", f"/dashboard/webp/{name}.webp", f"/simple/{name.replace('-', '')}")
+    ]
+
+
+def test_earlier_source_wins_even_when_it_answers_last(sources: Sources) -> None:
     for number, (path, color) in reversed(list(enumerate(BY_NAME.items(), start=1))):
-        sources.answers[path] = _answer(_drawing(color))
+        sources.answers[path] = _after(0.05 * (len(BY_NAME) - number), _answer(_drawing(color)))
         sources.requests.clear()
 
         assert _found_color("Disney+") == color
-        assert sources.requests == list(BY_NAME)[:number]
+        assert set(list(BY_NAME)[:number]) <= set(sources.requests) <= set(BY_NAME)
 
 
 def test_unknown_name_has_no_icon(sources: Sources) -> None:
     assert _found_color("Disney+") is None
-    assert sources.requests == list(BY_NAME)
+    assert sorted(sources.requests) == sorted(BY_NAME)
 
 
 @pytest.mark.parametrize(
@@ -498,12 +507,22 @@ def test_unknown_name_has_no_icon(sources: Sources) -> None:
         ("YouTube Premium", "/dashboard/svg/youtube.svg"),
         ("1Password", "/simple/1password"),
         ("Nintendo Switch Online", "/simple/nintendoswitch"),
+        ("Apple Music Student", "/dashboard/svg/apple-music.svg"),
+        ("ChatGPT Go", "/dashboard/svg/chatgpt.svg"),
+        ("Playstation Plus Essential", "/dashboard/svg/playstation-plus.svg"),
     ],
 )
 def test_name_is_turned_into_the_file_name_of_a_catalog(sources: Sources, service: str, path: str) -> None:
     sources.answers[path] = _answer(_drawing("#123456"))
 
     assert _found_color(service) == "#123456"
+
+
+def test_longer_name_wins_in_every_source(sources: Sources) -> None:
+    sources.answers["/dashboard/svg/hbo.svg"] = _answer(_drawing("#ff0000"))
+    sources.answers["/simple/hbomax"] = _answer(_drawing("#0000ff"))
+
+    assert _found_color("HBO Max") == "#0000ff"
 
 
 def test_name_without_latin_letters_asks_nobody(sources: Sources) -> None:
@@ -609,6 +628,17 @@ def _after(seconds: float, answer: Answer) -> Answer:
     return wait
 
 
+def test_long_name_is_found_in_time(sources: Sources, monkeypatch: pytest.MonkeyPatch) -> None:
+    """One request after another would take 1.3 seconds."""
+    monkeypatch.setattr(icons, "TIME_LIMIT_SECONDS", 1)
+    names = ("adobe-creative-cloud-all-apps", "adobe-creative-cloud-all", "adobe-creative-cloud", "adobe-creative")
+    for path in _paths(*names, "adobe"):
+        sources.answers[path] = _after(0.1, lambda handler: handler.send_error(404))
+    sources.answers["/dashboard/svg/adobe.svg"] = _after(0.1, _answer(_drawing("#ff0000")))
+
+    assert _found_color("Adobe Creative Cloud All Apps") == "#ff0000"
+
+
 HEAD = b"HTTP/1.0 200 OK\r\nContent-Type: image/svg+xml\r\n"
 
 
@@ -625,12 +655,13 @@ HEAD = b"HTTP/1.0 200 OK\r\nContent-Type: image/svg+xml\r\n"
 )
 def test_lookup_ends_in_time(sources: Sources, monkeypatch: pytest.MonkeyPatch, answer: Answer) -> None:
     monkeypatch.setattr(icons, "TIME_LIMIT_SECONDS", 0.5)
-    for path in ("svg/netflix.svg", "svg/netflix.svg?", "webp/netflix.webp"):
-        sources.answers[f"/dashboard/{path}"] = answer
+    names = ("netflix-a-b-c-d-e", "netflix-a-b-c-d", "netflix-a-b-c", "netflix-a-b", "netflix-a", "netflix")
+    for path in (*_paths(*names), "/dashboard/svg/netflix.svg?"):
+        sources.answers[path] = answer
     sources.answers["/simple/netflix"] = _after(0.2, _answer(_drawing("#ff0000")))
 
     started = time.monotonic()
-    icon = find_icon("Netflix", None)
+    icon = find_icon("Netflix A B C D E", None)
     seconds = time.monotonic() - started
 
     assert icon is None
@@ -700,12 +731,29 @@ def test_broken_installation_is_logged_and_leads_to_the_next_source(
 
 def test_abandoned_lookup_asks_no_further_source(sources: Sources, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(icons, "TIME_LIMIT_SECONDS", 0.2)
-    sources.answers["/dashboard/svg/netflix.svg"] = _after(0.3, lambda handler: handler.send_error(404))
+    first_six = _paths("apple-music-student", "apple-music")
+    for path in first_six:
+        sources.answers[path] = _after(0.3, lambda handler: handler.send_error(404))
 
-    assert find_icon("Netflix", None) is None
+    assert find_icon("Apple Music Student", None) is None
     time.sleep(0.3)
 
-    assert sources.requests == ["/dashboard/svg/netflix.svg"]
+    assert sorted(sources.requests) == sorted(first_six)
+
+
+def test_found_icon_ends_the_lookup(sources: Sources) -> None:
+    """The source that has the icon is free for one more request, and the others are still busy."""
+    first, *others = _paths("apple-music-family-plan", "apple-music-family", "apple-music", "apple")
+    for path in others:
+        sources.answers[path] = _after(0.5, lambda handler: handler.send_error(404))
+    sources.answers[first] = _answer(_bitmap(Image.new("RGB", (8, 8), "#ff0000")), "image/png")
+
+    started = time.monotonic()
+    assert _found_color("Apple Music Family Plan") == "#ff0000"
+    assert time.monotonic() - started < 0.5
+    time.sleep(0.7)
+
+    assert set(sources.requests) <= {first, *others[:6]}
 
 
 @pytest.mark.parametrize(

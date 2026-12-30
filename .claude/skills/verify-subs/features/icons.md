@@ -5,6 +5,7 @@ Subs finds the icon of a service, stores a copy, and colors the header, the edit
 ## Sub-features
 
 - `icons-name` finds an icon for the name of a service.
+- `icons-plan` finds an icon for a name that contains a plan.
 - `icons-website` uses the icon of a website from the icon field.
 - `icons-link` uses an image link from the icon field.
 - `icons-large` stores a small copy of a large picture.
@@ -31,6 +32,11 @@ Preconditions:
 
   Run `$S sql "SELECT service, image_url, left(icon, 26) AS icon, icon_color FROM subscriptions ORDER BY service" --save icons-refresh`: Netflix has an SVG and a color, and no `image_url`. The others have nothing. Run `$S goto /`, `$S check --css 'a.row:has-text("Netflix") .icon img'` and `$S proof icons-refresh`.
 - **Only the app looks up.** Another website can open an address, but it cannot send the header `Look-Up-Icon`. Run `$S goto '/subscriptions/preview?service=Spotify&look_up_icon=1'`, then `$S check --text '"icon":null' --loose`.
+- **Name with a plan.** Needs the network. No catalog has this name, so the icon is the one of Apple Music. Nothing is saved. Run:
+  - `$S goto /subscriptions/add`
+  - `$S fill --label Service --value "Apple Music Student"`
+  - `$S check --text "Icon found for Apple Music Student."`
+  - `$S check --css '#subscription-editor form[style*="--logo: #fb4359"] .icon img'`
 - **By name.** Needs the network. Run:
   - `$S goto /subscriptions/add`
   - `$S check --text "Type a name to look for an icon."`

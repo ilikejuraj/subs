@@ -31,10 +31,15 @@ Say so if you disagree with any of these.
 - The calendar feed keeps access dates.
 - The navbar has icons for the calendar link and logout, a worded Add button, and no menu.
 - The list sorts by billing date. Cancelled subscriptions use the date access ends. The access date is a note.
-- The footer links to your website and to the GitHub repository.
+- The footer says "Made by Juraj". It links to your website and to the GitHub repository, and both open in a new tab.
 - Essential is indigo `#273be2`, Entertainment is yellow `#ffd43a`, and Professional is raspberry `#df2b4b`.
 - The header and the editor use the average of the logo's main color family.
 - The category buttons in the editor have no dots.
+- The highlight of the status and the category slides to the new choice.
+- A cancelled subscription is gray in the list, but its category keeps its full color.
+- Every date in the list has the same weight.
+- A name with a plan, such as Apple Music Student, gets the icon of its service.
+- The app's own texts name no service as an example.
 - Notifications are solid, in the color of the service, and fade in and out.
 - Every control follows the Fill rule. Pointing tints, pressing deepens the tint, and selected is filled.
 - Active is green and Cancelled is raspberry, without check marks. Delete uses the same raspberry.

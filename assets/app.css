@@ -51,11 +51,11 @@
   :root, [data-logo="dark"] { --day: #f2f2f2; --day-ink: #000; --day-soft: #6a6a6a; --day-line: #aeaeae; }
 }
 
-[data-category="Essential"] { --color: var(--essential); --on-color: #fff; }
-[data-category="Entertainment"] { --color: var(--entertainment); --on-color: #000; --edge: var(--entertainment-edge); }
-[data-category="Professional"] { --color: var(--professional); --on-color: #fff; }
-[data-status="true"] { --color: var(--go); --on-color: #fff; }
-[data-status="false"] { --color: var(--stop); --on-color: #fff; }
+[data-category="Essential"], .segments:has([data-category="Essential"] :checked) { --color: var(--essential); --on-color: #fff; }
+[data-category="Entertainment"], .segments:has([data-category="Entertainment"] :checked) { --color: var(--entertainment); --on-color: #000; --edge: var(--entertainment-edge); }
+[data-category="Professional"], .segments:has([data-category="Professional"] :checked) { --color: var(--professional); --on-color: #fff; }
+[data-status="true"], .segments:has([data-status="true"] :checked) { --color: var(--go); --on-color: #fff; }
+[data-status="false"], .segments:has([data-status="false"] :checked) { --color: var(--stop); --on-color: #fff; }
 
 /* Base */
 
@@ -136,7 +136,9 @@ h2 { font-size: 21px; font-weight: 700; line-height: 1.2; letter-spacing: -0.01e
 
 /* Header */
 
-.today { padding-top: env(safe-area-inset-top); background: var(--day); color: var(--day-ink); }
+/* Sticky without an offset does not move. Safari 26 and later color the browser's top area only from a sticky or fixed
+   element at the top of the page, and ignore theme-color. */
+.today { position: sticky; padding-top: env(safe-area-inset-top); background: var(--day); color: var(--day-ink); }
 nav { display: flex; align-items: center; gap: 4px; min-height: 60px; padding-top: 8px; }
 nav > span { margin-right: auto; font-weight: 600; }
 nav form { display: contents; }
@@ -190,7 +192,7 @@ h1 span { display: block; padding-top: 2px; font-size: 21px; font-weight: 600; l
 .list h2 span { padding-left: 8px; color: var(--soft); font-size: 17px; font-weight: 400; letter-spacing: 0; white-space: nowrap; }
 .day { display: grid; grid-template-columns: 58px minmax(0, 1fr); border-top: 1px solid var(--line); }
 time { padding-top: 9px; line-height: 1; }
-time b { display: block; font-size: 32px; font-stretch: 75%; line-height: 30px; }
+time b { display: block; font-size: 32px; font-stretch: 75%; font-weight: 500; line-height: 30px; }
 time span { display: block; padding-top: 3px; color: var(--soft); font-size: 13px; }
 
 .row {
@@ -228,7 +230,6 @@ div.row .schedule::first-letter { text-transform: uppercase; }
 .per-month .cost { align-self: center; }
 .off time b, .row.off .name { color: var(--soft); }
 .row.off .cost { color: var(--soft); font-weight: 400; }
-.row.off .mark { opacity: 0.45; }
 
 /* Categories and months */
 
@@ -325,26 +326,49 @@ dialog[open]:not(:modal) { position: fixed; inset: 0 0 0 auto; z-index: 1; box-s
 .error { color: var(--stop); font-weight: 500; }
 .value { min-height: 44px; padding: 11px 0; }
 
-.segments { display: flex; border-radius: 12px; background: var(--fill); }
+/* The options have the same width, so the highlight moves by its own width. */
+.segments {
+  --count: 2;
+  position: relative;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  isolation: isolate;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--fill);
+}
+.segments:has(label:nth-child(2) :checked) { --index: 1; }
+.segments:has(label:nth-child(3) :checked) { --index: 2; }
+.segments::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 3px auto 3px 3px;
+  width: calc((100% - 6px) / var(--count));
+  border-radius: 9px;
+  background: var(--color);
+  box-shadow: inset 0 0 0 2px var(--color);
+  translate: calc(100% * var(--index, 0));
+}
 .segments label {
   position: relative;
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  height: 46px;
-  border-radius: 10px;
+  display: grid;
+  place-content: center;
+  height: 40px;
+  border-radius: 9px;
   font-weight: 500;
   cursor: pointer;
 }
-.segments input { position: absolute; width: 100%; height: 100%; opacity: 0; cursor: inherit; }
-.segments label:has(:checked) { background: var(--color); color: var(--on-color); }
+.segments input { position: absolute; inset: -3px 0; width: 100%; height: 46px; opacity: 0; cursor: inherit; }
+.segments label:has(:checked) { color: var(--on-color); }
 .segments label:has(:focus-visible) { outline: 3px solid var(--ring); outline-offset: 2px; }
 .categories { padding: 2px 0 10px; }
 .categories legend { padding-bottom: 8px; font-weight: 500; }
-.categories label { flex: 1 1 auto; font-size: 15px; }
+.categories .segments { --count: 3; }
+.categories label { font-size: 15px; }
 .segments label:has(:disabled) { color: var(--soft); cursor: default; }
-.segments label:has(:disabled:checked) { background: none; box-shadow: inset 0 0 0 2px var(--color); }
+.segments:has(:disabled:checked)::before { background: none; }
 
 .when-locked, #billing-details:disabled :is(.when-open, .hint) { display: none; }
 form:has(#billing-details:disabled) .when-locked { display: block; }
@@ -445,6 +469,7 @@ a.row, footer a, .delete { position: relative; isolation: isolate; }
 @media (max-width: 374px) {
   .day { grid-template-columns: 42px minmax(0, 1fr); }
   .row { column-gap: 10px; }
+  .segments label { font-size: 13px; }
 }
 
 @media (min-width: 760px) {
@@ -487,6 +512,7 @@ a.row, footer a, .delete { position: relative; isolation: isolate; }
   :is(a.row, footer a, .delete):not(:active)::before {
     transition: background-color 0.12s, color 0.12s;
   }
+  .segments::before { transition: translate 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.22s, box-shadow 0.22s; }
   dialog[open] { animation: open 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
   @keyframes open { from { opacity: 0; transform: translate(var(--open-from, 0, 40px)); } }
 }

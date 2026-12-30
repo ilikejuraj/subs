@@ -100,7 +100,7 @@
           <ol>
             {% for day in group.days %}
               <li class="day{{ ' off' if not day.rows|selectattr('active')|first }}">
-                <time datetime="{{ day.date.isoformat() }}"><b style="font-weight: {{ day.font_weight }}">{{ day.date.day }}</b><span>{{ day.label }}</span></time>
+                <time datetime="{{ day.date.isoformat() }}"><b>{{ day.date.day }}</b><span>{{ day.label }}</span></time>
                 <ul>
                   {% for row in day.rows %}<li>{{ subscription(row) }}</li>{% endfor %}
                 </ul>

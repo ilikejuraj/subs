@@ -58,7 +58,6 @@ class PublicRow:
 class Day:
     date: date
     label: str
-    font_weight: int
     rows: tuple[PublicRow, ...]
 
 
@@ -247,7 +246,6 @@ def _days(group: RowGroup, sort: str, today: date) -> Iterable[Day]:
         yield Day(
             date=day,
             label=_month_label(day, today) if group.shows_month else f"{day:%a}",
-            font_weight=_font_weight((day - today).days),
             rows=tuple(_public_row(row, sort, today) for row in rows),
         )
 
@@ -255,15 +253,6 @@ def _days(group: RowGroup, sort: str, today: date) -> Iterable[Day]:
 def _month_label(day: date, today: date) -> str:
     is_obvious = abs((day - today).days) <= 330 or day.year == today.year + 1
     return f"{day:%b}" if is_obvious else f"{day:%b} {day.year}"
-
-
-def _font_weight(days_away: int) -> int:
-    """The nearer the date, the bolder."""
-    if days_away == 0:
-        return 900
-    if days_away < 0:
-        return 300
-    return max(250, round(930 - 105 * math.log2(days_away)))
 
 
 def _public_row(row: SubscriptionRow, sort: str, today: date) -> PublicRow:
