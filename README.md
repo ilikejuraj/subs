@@ -49,3 +49,11 @@ Then start Flask in another terminal:
 ```bash
 uv run flask run --debug
 ```
+
+### Icons
+
+Subs finds the icon of a service when you save it, and stores a copy. To look up the icons of all saved subscriptions again, run:
+
+```bash
+uv run flask --app app refresh-icons
+```

@@ -20,6 +20,7 @@ uv run ruff format .                            # format
 uv run ty check                                 # type check
 
 uv run flask --app app db migrate -m "message"  # autogenerate a migration
+uv run flask --app app refresh-icons            # look up the icon of every subscription again
 npm run build                                   # production assets into public/assets
 npm run typecheck                               # type check the TypeScript
 ```
@@ -48,20 +49,30 @@ Cancelling sets `end_date` to the next billing date after today plus the offset;
 
 Normalized monthly/yearly costs are exact `Fraction`s; rounding happens only on display, through `format_eur` in `dashboard_page.py`. Floats are used only for the widths of bars.
 
+### Icons
+
+`services/icons.py` finds icons and reads the color of a logo. `docs/specs/icons.md` has the rules. `image_url` is the icon field, an image link or a website. `icon` is the stored copy as a data URI, and `icon_color` is the color of its logo.
+
+- A save looks the icon up only when the name or the icon field changed. `find_icon` returns `None` for every failure and never takes longer than 3 seconds, so it cannot block a save.
+- Pages load icons only from the database. Never put an outside address into an `src`.
+- `logo_colors` calculates all colors around a logo. Templates and `editor.ts` only copy its `data-logo` and `style`.
+- Flashed messages are in the session cookie, which browsers limit to 4 KB. `notify` in `dashboard_page.py` flashes the subscription's ID and colors, and the page adds the icon.
+
 ### Frontend
 
 - There is one main page. `/`, `/subscriptions/add` and `/subscriptions/<id>` all render `dashboard.html`, the last two with the editor open. `dashboard_page.py` is the only module that builds it. It passes the template three view objects and never a model: `page` holds what anyone may see, `owner` holds amounts, payment methods and the calendar link, and `editor` holds the open form.
 - Python computes every date, sum, share, group and letter. The page works without JavaScript, so sorting is a link, and the delete question is `?delete=1`.
-- `assets/editor.ts` fetches the editor's page on `pointerdown` and moves its form into the dialog, with the History API for the address. While you type, it asks `GET /subscriptions/preview` for the letters, the next charges and the end date. Never send the cost or the payment method there, because query strings end up in logs.
+- `assets/editor.ts` fetches the editor's page on `pointerdown` and moves its form into the dialog, with the History API for the address. While you type, it asks `GET /subscriptions/preview` for the letters, the next charges and the end date. That answers at once. The icon can take seconds, so a second request with `look_up_icon` asks for it, only after the name or the icon field changed. Never send the cost or the payment method there, because query strings end up in logs.
 - The scripts find elements by `data-*` attributes and ids in the templates. TypeScript is strict, without casts.
-- `assets/app.css` is plain CSS. One rule near its end gives every control its hover, pressed and focus look from `--base` and `--tint`. The header, the editor and notifications take their colors from `--day` and its three companions.
+- `assets/app.css` is plain CSS. One rule near its end gives every control its hover, pressed and focus look from `--base` and `--tint`. The header, the editor and notifications take their colors from `--day` and its three companions, which come from the logo through `[data-logo]`.
 - `assets.py` picks asset URLs by `APP_ENV`: the Vite dev server in development, none in test, and fixed `/assets/main.js` and `/assets/main.css` in production. Vite is configured to emit those unhashed names, and there is no manifest. Flask has no static folder; Vercel serves `public/`.
 
 ## Tests
 
-Tests do not need a database. The `repository` fixture in `tests/conftest.py` monkeypatches the repository functions and `db.session.commit`/`rollback` with an in-memory list, while routes, forms, and services run for real. Consequences:
+Tests do not need a database. The `repository` fixture in `tests/conftest.py` monkeypatches the repository functions and `db.session.commit`/`rollback` with an in-memory list, and `icons.find_icon` with a mock that finds nothing, while routes, forms, and services run for real. Consequences:
 
 - Call repository functions through the module (`subscription_repository.x()`). A name imported directly must also be patched separately, as is done for `services/calendar.py`. New repository functions need a patch too.
+- The tests have no network. A test that tries to reach another host fails. `tests/test_icons.py` runs the real lookup against a server on `127.0.0.1`.
 - Queries and constraints are not covered by the test suite. CI only checks that migrations apply and match the models. Use the `verify-subs` skill to exercise the app against a real database.
 
 ## Migrations

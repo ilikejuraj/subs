@@ -31,8 +31,16 @@ Facts found while planning the overhaul that the code does not make obvious. `CL
 - iOS zooms the page when a focused input has text under 16 px.
 - Safari repeats a POST when a page that answered one is reloaded, even after `history.replaceState` changed its address. A form must therefore post to an address that can also be opened.
 - A dialog's `close` event arrives a few milliseconds after `close()`. By then the address can already belong to the next editor.
-- The hover tint in the header and the editor uses `--day-ink`, which works on black and near-white. On a mid-tone logo color the text becomes hard to read. When logo colors arrive, take the `--lift` and `--far` rules from [fill.css](prototypes/a2-agenda/states/fill.css) too.
+- A hover tint of `--day-ink` works on black and near-white. On a mid-tone logo color the text becomes hard to read, so `--lift` in `app.css` moves the header and the editor away from their text color instead.
 - Many service icons are black on transparent. Put icons on a light tile in dark mode.
+- Browsers do not show an SVG image without `xmlns`. Chromium also needs UTF-8, whatever the file declares. `read_icon` refuses both, because the page cannot fall back to letters.
+
+## Pictures and downloads on the server
+
+- `resvg-py` reads local files through `href` and has no option against it. `_draw_svg` removes these references first. It also draws an SVG without `xmlns`.
+- `resvg-py` holds Python's global lock while it draws. A small SVG of deeply nested `<use>` elements stopped every thread for 5 seconds, so the 3-second limit cannot end it. Only the icon field and the catalogs can supply a file.
+- A timeout in `urllib` covers one socket operation. A server that sends one byte per second never reaches it. `find_icon` therefore waits for a thread and gives up.
+- Simple Icons answers 403 to the default `User-Agent` of `urllib`.
 
 ## Testing
 
@@ -47,4 +55,3 @@ Facts found while planning the overhaul that the code does not make obvious. `CL
 - Two CodeRabbit comments on pull request #1 are still open. Both are minor and about `control-subs`. It does not check that `lsof` exists, and `feed` accepts a page that is not a calendar.
 - `blueprints/calendar.py` compares the token with `!=`. `hmac.compare_digest` avoids leaking timing. The risk is small with a token of 32 characters or more.
 - The page answers with an error 500 when the next charge falls after the year 9999. That needs a subscription that repeats every 8,000 years or so, and the form accepts up to 32,767. A huge ID in the address does the same.
-- Without JavaScript, an icon link that does not load shows the browser's broken-image sign instead of the letters.
