@@ -38,7 +38,8 @@ Facts found while planning the overhaul that the code does not make obvious. `CL
 ## Pictures and downloads on the server
 
 - `resvg-py` reads local files through `href` and has no option against it. `_draw_svg` removes these references first. It also draws an SVG without `xmlns`.
-- `resvg-py` holds Python's global lock while it draws. A small SVG of deeply nested `<use>` elements stopped every thread for 5 seconds, so the 3-second limit cannot end it. Only the icon field and the catalogs can supply a file.
+- `resvg-py` holds Python's global lock while it draws, and deeply nested masks crash it. A small SVG of nested `<use>` elements draws for more than 40 seconds. `_draw_svg` therefore draws in a separate process, which is killed when the time of the lookup is over. A picture that crashes it is not an icon.
+- The drawing process gets the app's `sys.path`, because Vercel adds the packages there. If it cannot start, SVG icons are missing and the log says "The process that draws SVG icons cannot start".
 - A timeout in `urllib` covers one socket operation. A server that sends one byte per second never reaches it. `find_icon` therefore waits for a thread and gives up.
 - Simple Icons answers 403 to the default `User-Agent` of `urllib`.
 

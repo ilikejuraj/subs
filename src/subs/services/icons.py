@@ -2,8 +2,12 @@
 
 import base64
 import io
+import logging
 import math
+import os
 import re
+import subprocess
+import sys
 import time
 import unicodedata
 from collections import Counter, defaultdict
@@ -18,7 +22,6 @@ from urllib.parse import urlsplit
 from xml.etree import ElementTree
 
 import click
-import resvg_py
 from flask.cli import with_appcontext
 from PIL import Image
 from werkzeug.urls import iri_to_uri
@@ -44,7 +47,26 @@ _BITMAP_FORMATS = ("PNG", "WEBP", "ICO", "JPEG", "GIF", "BMP", "AVIF")
 _DRAWN_SIZE = 256
 # Pillow refuses to open a picture with more than twice as many pixels, also inside an ICO file.
 Image.MAX_IMAGE_PIXELS = 8_000_000
-_BROKEN_PICTURE_ERRORS = (OSError, RuntimeError, SyntaxError, ValueError, Image.DecompressionBombError)
+_BROKEN_PICTURE_ERRORS = (
+    OSError,
+    RuntimeError,
+    SyntaxError,
+    ValueError,
+    Image.DecompressionBombError,
+    subprocess.SubprocessError,
+)
+
+# resvg can draw for minutes while it holds Python's global lock, and it can crash. Only a process can be stopped.
+_STARTED = b"started\n"
+_DRAW = f"""
+import sys, resvg_py
+sys.stdout.buffer.write({_STARTED})
+sys.stdout.buffer.flush()
+svg = sys.stdin.buffer.read().decode()
+png = resvg_py.svg_to_bytes(svg_string=svg, width={_DRAWN_SIZE}, height={_DRAWN_SIZE}, skip_system_fonts=True)
+sys.stdout.buffer.write(png)
+"""
+_logger = logging.getLogger(__name__)
 
 _BLACK: Rgb = (0, 0, 0)
 _WHITE: Rgb = (255, 255, 255)
@@ -132,7 +154,7 @@ def is_website(icon_field: str) -> bool:
 def _icons(service: str, icon_field: str | None, deadline: float) -> Iterator[Icon]:
     for address in _addresses(service, icon_field):
         answer = _download(address, deadline)
-        icon = read_icon(*answer) if answer else None
+        icon = read_icon(*answer, seconds=deadline - time.monotonic()) if answer else None
         if icon:
             yield icon
 
@@ -196,10 +218,11 @@ def _download(address: str, deadline: float) -> tuple[str, bytes] | None:
     return media_type, data
 
 
-def read_icon(media_type: str, data: bytes) -> Icon | None:
-    """None when the picture cannot be drawn, whatever is wrong with it."""
+def read_icon(media_type: str, data: bytes, seconds: float = TIME_LIMIT_SECONDS) -> Icon | None:
+    """None when the picture cannot be drawn in time, whatever is wrong with it."""
+    deadline = time.monotonic() + seconds
     try:
-        picture = _open_bitmap(_draw_svg(data) if media_type == _SVG else data)
+        picture = _open_bitmap(_draw_svg(data, deadline) if media_type == _SVG else data)
         if media_type != _SVG:
             media_type = Image.MIME[cast(str, picture.format)]
         color = _logo_color(picture)
@@ -212,7 +235,7 @@ def _open_bitmap(data: bytes) -> Image.Image:
     return Image.open(io.BytesIO(data), formats=_BITMAP_FORMATS)
 
 
-def _draw_svg(data: bytes) -> bytes:
+def _draw_svg(data: bytes, deadline: float) -> bytes:
     data.decode()  # Chromium shows no other encoding, whatever the file declares
     root = ElementTree.fromstring(data)
     if root.tag != _SVG_ROOT:
@@ -224,12 +247,24 @@ def _draw_svg(data: bytes) -> bytes:
                 _open_bitmap(base64.b64decode(address.partition(",")[2]))  # refuses too many pixels
             elif not address.startswith("#"):
                 del element.attrib[name]  # resvg would read the file from the server's disk
-    return resvg_py.svg_to_bytes(
-        svg_string=ElementTree.tostring(root, encoding="unicode"),
-        width=_DRAWN_SIZE,
-        height=_DRAWN_SIZE,
-        skip_system_fonts=True,
-    )
+    svg = ElementTree.tostring(root, encoding="unicode").encode()
+    try:
+        drawing = subprocess.run(
+            [sys.executable, "-P", "-c", _DRAW],
+            input=svg,
+            capture_output=True,
+            check=False,
+            env=os.environ | {"PYTHONPATH": os.pathsep.join(sys.path)},  # Vercel adds the packages to sys.path itself
+            timeout=deadline - time.monotonic(),
+        )
+    except OSError as error:
+        _logger.error("The process that draws SVG icons cannot start: %s", error.strerror)
+        raise
+    if not drawing.stdout.startswith(_STARTED):
+        reason = drawing.stderr.decode(errors="replace").strip().rpartition("\n")[2]
+        _logger.error("The process that draws SVG icons cannot start: exit %s, %s", drawing.returncode, reason)
+    drawing.check_returncode()
+    return drawing.stdout.removeprefix(_STARTED)
 
 
 def _logo_color(picture: Image.Image) -> str:

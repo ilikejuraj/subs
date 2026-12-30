@@ -1,6 +1,8 @@
 import base64
 import io
+import os
 import socket
+import sys
 import threading
 import time
 from collections.abc import Callable, Iterator
@@ -24,6 +26,18 @@ HALVES = '<path fill="{}" d="M0 0h4v8H0z"/><path fill="{}" d="M4 0h4v8H4z"/>'
 
 def _svg(content: str) -> bytes:
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8">{content}</svg>'.encode()
+
+
+def _slow_drawing() -> bytes:
+    """Each group draws the one before it twice."""
+    groups = "".join(f'<g id="g{i}" opacity=".9">{f"<use href='#g{i - 1}'/>" * 2}</g>' for i in range(1, 17))
+    return _svg(f'<defs><path id="g0" opacity=".5" d="M0 0h8v8H0z"/>{groups}</defs><use href="#g16"/>')
+
+
+def _crashing_drawing() -> bytes:
+    """Each mask has a mask, which takes more stack than resvg has."""
+    masks = "".join(f'<mask id="m{i}"><path mask="url(#m{i - 1})" d="M0 0h8v8H0z"/></mask>' for i in range(1, 1500))
+    return _svg(f'<mask id="m0"><path d="M0 0h8v8H0z"/></mask>{masks}<path mask="url(#m1499)" d="M0 0h8v8H0z"/>')
 
 
 def _bitmap(picture: Image.Image, file_format: str = "PNG") -> bytes:
@@ -131,6 +145,7 @@ def test_logo_color_of_a_bitmap(file_format: str) -> None:
         (SVG, _svg('<path d="M0 0h8v8H0z"/>')[:-9]),
         (SVG, b'<svg viewBox="0 0 8 8"><path d="M0 0h8v8H0z"/></svg>'),
         (SVG, b'<?xml version="1.0" encoding="iso-8859-1"?>' + _svg("<!-- \u00e9 -->").decode().encode("latin-1")),
+        (SVG, _crashing_drawing()),
     ],
     ids=[
         "empty",
@@ -144,10 +159,12 @@ def test_logo_color_of_a_bitmap(file_format: str) -> None:
         "drawing cut off",
         "drawing without its namespace",
         "drawing in an old encoding",
+        "drawing that crashes resvg",
     ],
 )
-def test_broken_picture_is_not_an_icon(media_type: str, data: bytes) -> None:
+def test_broken_picture_is_not_an_icon(media_type: str, data: bytes, caplog: pytest.LogCaptureFixture) -> None:
     assert read_icon(media_type, data) is None
+    assert not caplog.records
 
 
 def test_drawing_with_too_many_pixels_inside_is_not_an_icon() -> None:
@@ -427,6 +444,56 @@ def test_lookup_ends_in_time_when_the_name_server_is_silent(sources: Sources, mo
     assert time.monotonic() - started < 1
 
 
+def test_slow_drawing_is_stopped_when_the_lookup_ends(sources: Sources, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(icons, "TIME_LIMIT_SECONDS", 0.6)
+    sources.answers["/slow.svg"] = _after(0.4, _answer(_slow_drawing()))
+
+    started = time.monotonic()
+    icon = find_icon("Netflix", f"{sources.address}/slow.svg")
+    seconds = time.monotonic() - started
+
+    assert icon is None
+    assert seconds < 0.8
+    time.sleep(0.2)
+    with pytest.raises(ChildProcessError):  # no process is left
+        os.waitpid(-1, os.WNOHANG)
+
+
+@pytest.fixture
+def bare_python(monkeypatch: pytest.MonkeyPatch) -> str:
+    """A Python that knows no packages, like the one on Vercel."""
+    python = str(Path(sys.base_prefix, "bin", "python3"))
+    monkeypatch.setattr(sys, "executable", python)
+    return python
+
+
+@pytest.mark.usefixtures("bare_python")
+def test_drawing_finds_the_packages_where_the_app_found_them() -> None:
+    assert _color(SVG, _drawing("#ff0000")) == "#ff0000"
+
+
+@pytest.mark.parametrize(("suffix", "reason"), [("", "resvg_py"), ("-missing", "No such file")])
+def test_broken_installation_is_logged_and_leads_to_the_next_source(
+    sources: Sources,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    bare_python: str,
+    suffix: str,
+    reason: str,
+) -> None:
+    monkeypatch.setattr(sys, "executable", bare_python + suffix)
+    monkeypatch.setattr(sys, "path", [path for path in sys.path if "site-packages" not in path])
+    sources.answers["/dashboard/svg/netflix.svg"] = _answer(_drawing("#ff0000"))
+    sources.answers["/dashboard/webp/netflix.webp"] = _answer(_bitmap(Image.new("RGB", (8, 8), "#00ff00")), "image/png")
+
+    assert _found_color("Netflix") == "#00ff00"
+    (line,) = caplog.messages
+    assert reason in line
+    assert "\n" not in line
+    assert sources.address not in line
+    assert "svg xmlns" not in line
+
+
 def test_abandoned_lookup_asks_no_further_source(sources: Sources, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(icons, "TIME_LIMIT_SECONDS", 0.2)
     sources.answers["/dashboard/svg/netflix.svg"] = _after(0.3, lambda handler: handler.send_error(404))
@@ -437,7 +504,11 @@ def test_abandoned_lookup_asks_no_further_source(sources: Sources, monkeypatch: 
     assert sources.requests == ["/dashboard/svg/netflix.svg"]
 
 
-@pytest.mark.parametrize("answer", [_answer(b"broken"), lambda handler: time.sleep(1)], ids=["broken", "silent"])
+@pytest.mark.parametrize(
+    "answer",
+    [_answer(b"broken"), lambda handler: time.sleep(1), _answer(_slow_drawing()), _answer(_crashing_drawing())],
+    ids=["broken", "silent", "slow drawing", "crashing drawing"],
+)
 def test_save_succeeds_when_every_source_fails(
     sources: Sources,
     monkeypatch: pytest.MonkeyPatch,
