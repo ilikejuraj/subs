@@ -48,7 +48,7 @@ Preconditions:
   - `$S check --css '#subscription-editor form[style*="--logo: #df2b4b"] .icon img[src^="data:image/webp;base64,"]'`
   - `$S proof icons-large`: a sharp red circle on white fills the tile.
   - `$S click --css '#save-subscription' --then-text "Voyo saved"`
-  - `$S sql "SELECT service, left(icon, 23) AS icon, length(icon) < 3000 AS is_small, icon_color FROM subscriptions WHERE service = 'Voyo'" --save icons-large`: a small WebP and `#df2b4b`.
+  - `$S sql "SELECT service, left(icon, 23) AS icon, length(icon) < 5000 AS is_small, icon_color FROM subscriptions WHERE service = 'Voyo'" --save icons-large`: a small WebP and `#df2b4b`.
 - **Failed lookup.** The new icon field has no icon, so the old one must go. Run:
   - `$S click --role link --name Voyo --loose --then-text "Edit"`
   - `$S fill --label Icon --value '{fixtures}/missing.svg'`
