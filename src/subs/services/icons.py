@@ -11,9 +11,8 @@ import subprocess
 import sys
 import time
 import unicodedata
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, deque
 from collections.abc import Iterator
-from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from http.client import HTTPException
 from queue import Empty, SimpleQueue
@@ -150,19 +149,32 @@ def is_website(icon_field: str) -> bool:
 
 def _first_icon(service: str, icon_field: str | None, deadline: float) -> Icon | None:
     """The first in the order of the addresses, even when a later one answers sooner."""
-    addresses = _addresses(service, icon_field)
-    downloads = ThreadPoolExecutor(_DOWNLOADS_AT_ONCE)
+    answers: dict[str, SimpleQueue[tuple[str, bytes] | None]] = {
+        address: SimpleQueue() for address in _addresses(service, icon_field)
+    }
+    waiting = deque(answers)
+
+    def download() -> None:
+        while True:
+            try:
+                address = waiting.popleft()
+            except IndexError:
+                return
+            answers[address].put(_download(address, deadline))
+
+    # Not a ThreadPoolExecutor, because Python waits for its running downloads before it exits.
+    for _ in range(min(_DOWNLOADS_AT_ONCE, len(answers))):
+        Thread(target=download, daemon=True).start()
     try:
-        for answer in downloads.map(
-            lambda address: _download(address, deadline), addresses, timeout=deadline - time.monotonic()
-        ):
+        for queue in answers.values():
+            answer = queue.get(timeout=max(0, deadline - time.monotonic()))
             icon = read_icon(*answer, seconds=deadline - time.monotonic()) if answer else None
             if icon:
                 return icon
-    except TimeoutError:
+    except Empty:
         pass
     finally:
-        downloads.shutdown(wait=False, cancel_futures=True)
+        waiting.clear()
     return None
 
 

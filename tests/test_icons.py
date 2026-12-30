@@ -2,6 +2,7 @@ import base64
 import io
 import os
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -739,6 +740,19 @@ def test_abandoned_lookup_asks_no_further_source(sources: Sources, monkeypatch: 
     time.sleep(0.3)
 
     assert sorted(sources.requests) == sorted(first_six)
+
+
+def test_process_can_end_while_a_server_still_answers(sources: Sources) -> None:
+    sources.answers["/slow.svg"] = _slowly(HEAD + b"X-Slow: " + b"x" * 200)
+    lookup = f"""
+from subs.services import icons
+icons.TIME_LIMIT_SECONDS = 0.3
+print(icons.find_icon("Netflix", "{sources.address}/slow.svg"))
+"""
+
+    ended = subprocess.run([sys.executable, "-c", lookup], capture_output=True, text=True, timeout=6, check=True)
+
+    assert ended.stdout == "None\n"
 
 
 def test_found_icon_ends_the_lookup(sources: Sources) -> None:
