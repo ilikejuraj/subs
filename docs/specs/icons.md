@@ -101,7 +101,7 @@ Python turns `icon_color` into four CSS variables, and the page puts them on the
 
 - `--day` is the color itself, unchanged.
 - `--day-ink` is white if white has at least 4.5:1 contrast on it, else black.
-- `--day-soft` is the ink mixed toward the color, as far as 4.6:1 contrast allows. If the ink itself has less than 4.6:1, `--day-soft` is the ink.
+- `--day-soft` is the ink mixed toward the color in steps of 2%, up to 48%, while the contrast stays at least 4.6:1. If the ink itself has less than 4.6:1, `--day-soft` is the ink.
 - `--day-line` is the color mixed 28% toward the ink.
 
 Without a color, the stylesheet's defaults apply. They are black in light mode and `#f2f2f2` in dark mode.
