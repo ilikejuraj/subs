@@ -7,7 +7,7 @@ from fractions import Fraction
 from subs.models.enums.billing_period import BillingPeriod
 from subs.models.enums.category import Category
 from subs.models.subscription import Subscription
-from subs.services.subscription import get_next_access_date
+from subs.services.subscription import get_schedule
 
 
 @dataclass(frozen=True)
@@ -92,13 +92,7 @@ def build_dashboard_data(
         next_access_date = None
 
         if subscription.active:
-            next_access_date = get_next_access_date(
-                subscription.start_date,
-                subscription.billing_period,
-                subscription.billing_interval,
-                subscription.billing_date_offset,
-                as_of,
-            )
+            next_access_date = get_schedule(subscription).next_access_date(as_of)
             active_count += 1
             yearly_spend += normalized.yearly
             category_yearly_totals[subscription.category] += normalized.yearly

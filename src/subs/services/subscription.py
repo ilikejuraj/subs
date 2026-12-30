@@ -1,4 +1,5 @@
 from collections.abc import Iterator
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta, tzinfo
 from decimal import Decimal
 from itertools import takewhile
@@ -27,6 +28,68 @@ class SubscriptionInput(TypedDict):
     payment_method: PaymentMethod
     cost: Decimal
     image_url: str | None
+
+
+@dataclass(frozen=True)
+class Schedule:
+    start_date: date
+    period: BillingPeriod
+    interval: int
+    offset: int
+
+    def next_access_date(self, as_of: date) -> date:
+        return next(self._iter_access_dates(as_of))
+
+    def access_dates(self, as_of: date, range_end: date) -> list[date]:
+        return list(takewhile(lambda day: day <= range_end, self._iter_access_dates(as_of)))
+
+    def end_date(self, as_of: date) -> date:
+        index = self._first_renewal_index(as_of + timedelta(days=1))
+        return self._renewal_at(index) + timedelta(days=self.offset)
+
+    def _iter_access_dates(self, as_of: date) -> Iterator[date]:
+        shift = timedelta(days=self.offset)
+        index = self._first_renewal_index(as_of - shift)
+        # An initial payment on the evaluation date is already paid.
+        if self.offset == 0 and self.start_date == as_of:
+            index = max(index, 1)
+
+        while True:
+            yield self._renewal_at(index) + shift
+            index += 1
+
+    def _first_renewal_index(self, target_date: date) -> int:
+        if target_date <= self.start_date:
+            return 0
+
+        if self.period is BillingPeriod.DAY:
+            index = (target_date - self.start_date).days // self.interval
+        elif self.period is BillingPeriod.WEEK:
+            index = (target_date - self.start_date).days // (7 * self.interval)
+        elif self.period is BillingPeriod.MONTH:
+            elapsed_months = (target_date.year - self.start_date.year) * 12
+            elapsed_months += target_date.month - self.start_date.month
+            index = elapsed_months // self.interval
+        else:
+            index = (target_date.year - self.start_date.year) // self.interval
+
+        while self._renewal_at(index) < target_date:
+            index += 1
+
+        return index
+
+    def _renewal_at(self, index: int) -> date:
+        elapsed_intervals = self.interval * index
+        if self.period is BillingPeriod.DAY:
+            delta = relativedelta(days=elapsed_intervals)
+        elif self.period is BillingPeriod.WEEK:
+            delta = relativedelta(weeks=elapsed_intervals)
+        elif self.period is BillingPeriod.MONTH:
+            delta = relativedelta(months=elapsed_intervals)
+        else:
+            delta = relativedelta(years=elapsed_intervals)
+
+        return self.start_date + delta
 
 
 class SubscriptionError(Exception):
@@ -75,13 +138,13 @@ def update_subscription(
     if subscription.active or active:
         end_date = None
         if not active:
-            end_date = get_end_date(
-                values["start_date"],
-                values["billing_period"],
-                values["billing_interval"],
-                values["billing_date_offset"],
-                as_of,
+            schedule = Schedule(
+                start_date=values["start_date"],
+                period=values["billing_period"],
+                interval=values["billing_interval"],
+                offset=values["billing_date_offset"],
             )
+            end_date = schedule.end_date(as_of)
         for name, value in values.items():
             setattr(subscription, name, value)
         subscription.active = active
@@ -102,60 +165,13 @@ def delete_subscription(subscription_id: int) -> Subscription:
     return subscription
 
 
-def _iter_access_events(
-    start_date: date,
-    billing_period: BillingPeriod,
-    billing_interval: int,
-    offset: int,
-    as_of: date,
-) -> Iterator[date]:
-    shift = timedelta(days=offset)
-    index = _first_renewal_index(start_date, billing_period, billing_interval, as_of - shift)
-    # An initial payment on the evaluation date is already paid.
-    if offset == 0 and start_date == as_of:
-        index = max(index, 1)
-
-    while True:
-        yield _renewal_at(start_date, billing_period, billing_interval, index) + shift
-        index += 1
-
-
-def get_next_access_date(
-    start_date: date,
-    billing_period: BillingPeriod,
-    billing_interval: int,
-    offset: int,
-    as_of: date,
-) -> date:
-    return next(_iter_access_events(start_date, billing_period, billing_interval, offset, as_of))
-
-
-def get_access_renewals(
-    start_date: date,
-    billing_period: BillingPeriod,
-    billing_interval: int,
-    offset: int,
-    as_of: date,
-    range_end: date,
-) -> list[date]:
-    events = _iter_access_events(start_date, billing_period, billing_interval, offset, as_of)
-    return list(takewhile(lambda event: event <= range_end, events))
-
-
-def get_end_date(
-    start_date: date,
-    billing_period: BillingPeriod,
-    billing_interval: int,
-    offset: int,
-    as_of: date,
-) -> date:
-    index = _first_renewal_index(
-        start_date,
-        billing_period,
-        billing_interval,
-        as_of + timedelta(days=1),
+def get_schedule(subscription: Subscription) -> Schedule:
+    return Schedule(
+        start_date=subscription.start_date,
+        period=subscription.billing_period,
+        interval=subscription.billing_interval,
+        offset=subscription.billing_date_offset,
     )
-    return _renewal_at(start_date, billing_period, billing_interval, index) + timedelta(days=offset)
 
 
 def local_today(timezone: tzinfo, now: datetime | None = None) -> date:
@@ -167,51 +183,6 @@ def local_today(timezone: tzinfo, now: datetime | None = None) -> date:
         now = now.astimezone(timezone)
 
     return now.date()
-
-
-def _first_renewal_index(
-    start_date: date,
-    billing_period: BillingPeriod,
-    billing_interval: int,
-    target_date: date,
-) -> int:
-    if target_date <= start_date:
-        return 0
-
-    if billing_period is BillingPeriod.DAY:
-        index = (target_date - start_date).days // billing_interval
-    elif billing_period is BillingPeriod.WEEK:
-        index = (target_date - start_date).days // (7 * billing_interval)
-    elif billing_period is BillingPeriod.MONTH:
-        elapsed_months = (target_date.year - start_date.year) * 12
-        elapsed_months += target_date.month - start_date.month
-        index = elapsed_months // billing_interval
-    else:
-        index = (target_date.year - start_date.year) // billing_interval
-
-    while _renewal_at(start_date, billing_period, billing_interval, index) < target_date:
-        index += 1
-
-    return index
-
-
-def _renewal_at(
-    start_date: date,
-    billing_period: BillingPeriod,
-    billing_interval: int,
-    index: int,
-) -> date:
-    elapsed_intervals = billing_interval * index
-    if billing_period is BillingPeriod.DAY:
-        delta = relativedelta(days=elapsed_intervals)
-    elif billing_period is BillingPeriod.WEEK:
-        delta = relativedelta(weeks=elapsed_intervals)
-    elif billing_period is BillingPeriod.MONTH:
-        delta = relativedelta(months=elapsed_intervals)
-    else:
-        delta = relativedelta(years=elapsed_intervals)
-
-    return start_date + delta
 
 
 def require_subscription(subscription_id: int) -> Subscription:

@@ -19,7 +19,7 @@ Facts found while planning the overhaul that the code does not make obvious. `CL
 - **Editing a cancelled subscription ignores billing fields.** The update route restores the saved values before validation, and the service ignores them again.
 - **Dropping a column needs two releases.** First mark it `deferred=True`, so the running code no longer reads it. A later release drops it. Inserts still name the column, so adding a subscription can fail during the minute of the second deploy.
 - **Renewals count from the original charge date,** never from the previous renewal. A subscription from 31 January renews on 28 February and then on 31 March.
-- **The access date and the billing date differ** when the offset is not zero. Today the dashboard and the calendar feed both show access dates. In the new UI the page shows the billing date and mentions the access date in a note. `get_next_access_date` with an offset of 0 returns the next billing date.
+- **The access date and the billing date differ** when the offset is not zero. Today the dashboard and the calendar feed both show access dates. In the new UI the page shows the billing date and mentions the access date in a note. `Schedule.next_access_date` with an offset of 0 returns the next billing date.
 - **A cancelled subscription keeps its cost** but does not count in totals or shares.
 - **Whole-percent shares can show 0%.** A 7€ yearly charge in a 1,942€ year does. Layouts must handle it.
 - **Monthly cost is yearly cost divided by 12.** Weeks count as 52 a year and days as 365.
