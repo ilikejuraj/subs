@@ -4,7 +4,7 @@ from typing import Any, cast
 from flask import Blueprint, current_app, flash, redirect, request, url_for
 from werkzeug import Response
 
-from subs.dashboard_page import add_editor, edit_editor, render_dashboard
+from subs.dashboard_page import add_editor, edit_editor, notify, render_dashboard
 from subs.forms.editor import preview_editor, with_locked_values
 from subs.forms.subscription import SubscriptionForm, UpdateSubscriptionForm
 from subs.repositories import subscription as subscription_repository
@@ -47,7 +47,7 @@ def add_subscription() -> Response | tuple[str, int]:
         except (DuplicateSubscriptionError, SubscriptionValidationError) as error:
             _add_service_errors(form, error)
         else:
-            flash(f"{created.service} added")
+            notify(f"{created.service} added", created)
             return redirect(url_for("subscriptions.index"))
 
     return render_dashboard(editor=add_editor(form)), 422
@@ -86,7 +86,7 @@ def update_subscription_route(subscription_id: int) -> Response | tuple[str, int
         except (DuplicateSubscriptionError, SubscriptionValidationError) as error:
             _add_service_errors(form, error)
         else:
-            flash(f"{updated.service} saved")
+            notify(f"{updated.service} saved", updated)
             return redirect(url_for("subscriptions.index"))
 
     return render_dashboard(editor=edit_editor(form, subscription)), 422
@@ -95,7 +95,7 @@ def update_subscription_route(subscription_id: int) -> Response | tuple[str, int
 @bp.post("/subscriptions/<int:subscription_id>/remove")
 def remove_subscription(subscription_id: int) -> Response:
     deleted = delete_subscription(subscription_id)
-    flash(f"{deleted.service} deleted")
+    notify(f"{deleted.service} deleted", deleted)
     return redirect(url_for("subscriptions.index"))
 
 

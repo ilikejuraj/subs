@@ -9,7 +9,7 @@ from dateutil.relativedelta import relativedelta
 from factories import make_subscription, subscription_input
 from flask import Flask
 from flask.testing import FlaskClient
-from html_page import read_editor, read_page
+from html_page import Element, read_editor, read_page
 from sqlalchemy.exc import IntegrityError
 from werkzeug.test import TestResponse
 
@@ -572,3 +572,43 @@ def test_icon_field_refuses_anything_else(
 
     assert _error(response, "image_url") == "Enter an image link or a website."
     assert repository.rows == []
+
+
+def test_notification_has_the_color_and_the_icon_of_its_service(
+    authenticated_client: FlaskClient, repository: Repository
+) -> None:
+    repository.rows.append(make_subscription(id=1, service="Nebula", icon="data:image/png;base64,b2xk"))
+    large_icon = Icon(data_uri="data:image/png;base64," + "A" * 270_000, color="#c60711")
+    repository.find_icon.return_value = large_icon
+    name = "ž" * 16 + " " + "ď" * 15
+
+    def toast(response: TestResponse) -> Element:
+        # Browsers drop a cookie that is larger than 4096 bytes, and the login with it.
+        assert len(response.history[0].headers["Set-Cookie"]) < 1000
+        return read_page(response).find(id="notifications").find("p", class_="toast")
+
+    added = toast(authenticated_client.post("/subscriptions/add", data=_form_data(service=name), follow_redirects=True))
+    assert added.text == f"{name} added"
+    assert added.attributes["data-logo"] == "bright"
+    assert added.attributes["style"].startswith("--logo: #c60711; ")
+    assert added.find("span", class_="icon").attributes["class"] == "icon full"
+    assert added.find("img").attributes["src"] == large_icon.data_uri
+
+    # The image is deleted with its subscription.
+    deleted = toast(authenticated_client.post("/subscriptions/2/remove", follow_redirects=True))
+    assert deleted.text == f"{name} deleted"
+    assert deleted.attributes["style"].startswith("--logo: #c60711; ")
+    assert deleted.find("span", class_="icon").text == "ŽĎ"
+    assert deleted.find_all("img") == []
+
+
+@pytest.mark.parametrize("path", ["/subscriptions/404", "/logout"])
+def test_notification_without_a_service_has_no_icon(
+    authenticated_client: FlaskClient, repository: Repository, path: str
+) -> None:
+    repository.rows.append(make_subscription(icon=NEW_ICON.data_uri, icon_color=NEW_ICON.color))
+
+    toast = read_page(authenticated_client.post(path, follow_redirects=True)).find("p", class_="toast")
+
+    assert toast.find_all("span") == []
+    assert set(toast.attributes) == {"class"}

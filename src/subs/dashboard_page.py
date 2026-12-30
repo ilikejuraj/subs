@@ -2,13 +2,14 @@
 
 import math
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
 from fractions import Fraction
 from itertools import groupby
+from typing import Any
 
-from flask import current_app, render_template, url_for
+from flask import current_app, flash, render_template, url_for
 
 from subs.formatting import format_day, format_eur, initials
 from subs.forms.editor import EditorPreview, locked_values, preview_editor
@@ -85,6 +86,7 @@ class Page:
     sort: str
     groups: tuple[Group, ...]
     categories: tuple[CategoryShare, ...]
+    icons: dict[int, str]
 
 
 @dataclass(frozen=True)
@@ -145,6 +147,22 @@ def render_dashboard(*, sort: str | None = None, editor: EditorView | None = Non
     )
 
 
+def notify(text: str, subscription: Subscription) -> None:
+    """Show a message in the colors of a service on the next page.
+
+    Until then it is in the session cookie. An icon does not fit there, so the page adds it if it still has one.
+    """
+    color = subscription.icon_color
+    message: Any = {
+        "text": text,
+        "subscription_id": subscription.id,
+        "letters": initials(subscription.service),
+        "icon_fills_tile": subscription.image_url is not None,
+        "colors": asdict(logo_colors(color)) if color else None,
+    }
+    flash(message)
+
+
 def add_editor(form: SubscriptionForm) -> EditorView:
     return EditorView(
         form=form,
@@ -185,6 +203,7 @@ def _page(data: DashboardData, sort: str, groups: list[RowGroup], today: date) -
             CategoryShare(category.value, _whole_percent(cost.yearly / data.yearly_spend))
             for category, cost in data.category_spending.items()
         ),
+        icons={row.subscription.id: row.subscription.icon for row in data.rows if row.subscription.icon},
     )
 
 

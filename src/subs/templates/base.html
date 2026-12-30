@@ -1,4 +1,4 @@
-{% from "components/icon.html" import logo_attributes %}
+{% from "components/icon.html" import icon, logo_attributes %}
 {% set colors = page.next_charge.colors if page and page.next_charge %}
 <!doctype html>
 <html lang="en">
@@ -38,7 +38,14 @@
 
     <div id="notifications" role="status">
       {% for category, message in get_flashed_messages(with_categories=true)[-1:] %}
-        <p class="toast{{ ' bad' if category == 'error' }}">{{ message }}</p>
+        {% if message is mapping %}
+          <p class="toast"{{ logo_attributes(message.colors) }}>
+            {{ icon(message.letters, page.icons[message.subscription_id] if page, message.icon_fills_tile) }}
+            {{ message.text }}
+          </p>
+        {% else %}
+          <p class="toast{{ ' bad' if category == 'error' }}">{{ message }}</p>
+        {% endif %}
       {% endfor %}
     </div>
 

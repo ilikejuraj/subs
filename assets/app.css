@@ -132,7 +132,7 @@ h2 { font-size: 21px; font-weight: 700; line-height: 1.2; letter-spacing: -0.01e
 .icon:has(img) { background: var(--tile); box-shadow: inset 0 0 0 1px var(--tile-edge); }
 .icon img { width: 66%; height: 66%; object-fit: contain; }
 .icon.full img { width: 100%; height: 100%; object-fit: cover; }
-:is(.today, .who) .icon:not(:has(img)) { background: var(--day-ink); color: var(--day); }
+:is(.today, .who, .toast) .icon:not(:has(img)) { background: var(--day-ink); color: var(--day); }
 
 /* Header */
 
@@ -373,6 +373,7 @@ footer svg { width: 18px; height: 18px; fill: currentColor; }
   display: flex;
   grid-area: 1 / 1;
   align-items: center;
+  gap: 12px;
   max-width: 100%;
   min-height: 52px;
   padding: 8px 20px;
@@ -383,6 +384,7 @@ footer svg { width: 18px; height: 18px; fill: currentColor; }
   line-height: 1.25;
   transition: opacity 0.3s ease-in, translate 0.3s ease-in;
 }
+.toast:has(.icon) { padding-left: 8px; }
 .toast.bad { background: var(--stop); color: #fff; }
 .toast.show { transition: opacity 0.22s ease-out, translate 0.22s ease-out; }
 @media (scripting: enabled) {
