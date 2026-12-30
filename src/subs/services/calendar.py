@@ -2,24 +2,19 @@ from collections.abc import Iterable
 from datetime import date, timedelta
 
 from dateutil.relativedelta import relativedelta
-from flask import current_app
 from icalendar import Calendar, Event
 
 from subs.models.subscription import Subscription
 from subs.repositories.subscription import get_all_subscriptions
-from subs.services.subscription import get_access_renewals, local_today
+from subs.services.subscription import get_access_renewals
 
 
-def get_calendar_ics(as_of: date | None = None) -> bytes:
-    if as_of is None:
-        as_of = local_today(current_app.config["TIMEZONE"])
-
+def get_calendar_ics(as_of: date) -> bytes:
     range_end = as_of + relativedelta(months=12)
     calendar = build_calendar(
         get_all_subscriptions(),
         as_of,
         range_end,
-        as_of,
     )
 
     return calendar.to_ical()
@@ -27,9 +22,8 @@ def get_calendar_ics(as_of: date | None = None) -> bytes:
 
 def build_calendar(
     subscriptions: Iterable[Subscription],
-    range_start: date,
+    as_of: date,
     range_end: date,
-    as_of: date | None = None,
 ) -> Calendar:
     calendar = Calendar.new(
         name="Subscriptions",
@@ -44,16 +38,15 @@ def build_calendar(
                 subscription.billing_period,
                 subscription.billing_interval,
                 subscription.billing_date_offset,
-                range_start,
-                range_end,
                 as_of,
+                range_end,
             )
             for renewal in renewals:
                 calendar.add_component(_build_event(subscription, day=renewal))
         else:
             if subscription.end_date is None:
                 continue
-            if range_start <= subscription.end_date <= range_end:
+            if as_of <= subscription.end_date <= range_end:
                 calendar.add_component(
                     _build_event(
                         subscription,

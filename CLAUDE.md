@@ -29,7 +29,7 @@ Local setup needs a `.env` copied from `.env.example`. `create_app` validates ev
 
 Requests flow through `blueprints` → `forms` → `services` → `repositories` → `models` (all in `src/subs/`):
 
-- **Forms** own input validation. `service_values()` returns the typed kwargs that `create_subscription`/`update_subscription` take, so a new subscription field must be added to both.
+- **Forms** own input validation. `service_values()` returns a `SubscriptionInput`, the typed kwargs of `create_subscription`/`update_subscription`, so a new subscription field must be added to that type in `services/subscription.py` and to the form.
 - **Services** own business rules and the transaction. Repository functions only add, delete, or query; `_commit()` in `services/subscription.py` commits and translates `IntegrityError` into domain errors. Routes turn those errors into form field errors and re-render with a 422.
 - **Auth** is an app-wide `before_request` in `src/subs/__init__.py`. Every endpoint requires a session unless it is listed in `public_endpoints`. The calendar feed is public but guarded by the token in its URL.
 

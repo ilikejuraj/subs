@@ -354,8 +354,14 @@ def test_delete_is_post_only_and_removes_record(authenticated_client: FlaskClien
     repository.commit.assert_called_once_with()
 
 
-def test_missing_record_redirects_with_error(authenticated_client: FlaskClient, repository: Repository) -> None:
-    response = authenticated_client.get("/subscriptions/404", follow_redirects=True)
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [("GET", "/subscriptions/404"), ("POST", "/subscriptions/404/update"), ("POST", "/subscriptions/404/remove")],
+)
+def test_missing_record_redirects_with_error(
+    authenticated_client: FlaskClient, repository: Repository, method: str, path: str
+) -> None:
+    response = authenticated_client.open(path, method=method, follow_redirects=True)
 
     assert [item.status_code for item in response.history] == [302]
     assert response.status_code == 200

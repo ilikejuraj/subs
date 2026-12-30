@@ -1,7 +1,7 @@
 import re
 from datetime import date
 from decimal import Decimal, InvalidOperation
-from typing import TypedDict, cast
+from typing import cast
 
 from flask import current_app
 from flask_wtf import FlaskForm
@@ -12,7 +12,6 @@ from wtforms import (
     SelectChoice,
     SelectField,
     StringField,
-    SubmitField,
     URLField,
 )
 from wtforms.validators import (
@@ -29,25 +28,12 @@ from wtforms.validators import (
 from subs.models.enums.billing_period import BillingPeriod
 from subs.models.enums.category import Category
 from subs.models.enums.payment_method import PaymentMethod
-from subs.services.subscription import local_today
+from subs.services.subscription import SubscriptionInput, local_today
 
 _CENT = Decimal("0.01")
 _MAX_COST = Decimal("99999999.99")
 _SMALLINT_MIN = -32768
 _SMALLINT_MAX = 32767
-
-
-class SubscriptionInput(TypedDict):
-    service: str
-    start_date: date
-    category: Category
-    billing_period: BillingPeriod
-    billing_interval: int
-    billing_date_offset: int
-    payment_method: PaymentMethod
-    cost: Decimal
-    url: str | None
-    image_url: str | None
 
 
 def _strip(value: str | None) -> str:
@@ -188,7 +174,6 @@ class SubscriptionForm(FlaskForm):
             ),
         ],
     )
-    submit = SubmitField("Save subscription")
 
     def service_values(self) -> SubscriptionInput:
         """Return service inputs after successful form validation."""
@@ -214,4 +199,3 @@ class UpdateSubscriptionForm(SubscriptionForm):
         default=True,
         validators=[InputRequired(message="Status is required.")],
     )
-    submit = SubmitField("Save changes")

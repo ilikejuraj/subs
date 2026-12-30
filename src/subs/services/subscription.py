@@ -1,9 +1,10 @@
 from collections.abc import Iterator
 from datetime import date, datetime, timedelta, tzinfo
 from decimal import Decimal
+from itertools import takewhile
+from typing import TypedDict, Unpack
 
 from dateutil.relativedelta import relativedelta
-from flask import current_app
 from sqlalchemy.exc import IntegrityError
 
 from subs.extensions import db
@@ -14,6 +15,19 @@ from subs.models.subscription import Subscription
 from subs.repositories import subscription as subscription_repository
 
 _UNIQUE_SERVICE_CONSTRAINT = "subscriptions_service_key"
+
+
+class SubscriptionInput(TypedDict):
+    service: str
+    start_date: date
+    category: Category
+    billing_period: BillingPeriod
+    billing_interval: int
+    billing_date_offset: int
+    payment_method: PaymentMethod
+    cost: Decimal
+    url: str | None
+    image_url: str | None
 
 
 class SubscriptionError(Exception):
@@ -39,35 +53,10 @@ class SubscriptionNotFoundError(SubscriptionError, LookupError):
         super().__init__(f"Subscription {subscription_id} was not found")
 
 
-def create_subscription(
-    *,
-    service: str,
-    start_date: date,
-    category: Category,
-    billing_period: BillingPeriod,
-    billing_interval: int,
-    billing_date_offset: int,
-    payment_method: PaymentMethod,
-    cost: Decimal,
-    url: str | None,
-    image_url: str | None,
-) -> Subscription:
-    _ensure_service_is_unique(service)
+def create_subscription(**values: Unpack[SubscriptionInput]) -> Subscription:
+    _ensure_service_is_unique(values["service"])
 
-    subscription = Subscription(
-        service=service,
-        start_date=start_date,
-        category=category,
-        active=True,
-        end_date=None,
-        billing_period=billing_period,
-        billing_interval=billing_interval,
-        billing_date_offset=billing_date_offset,
-        payment_method=payment_method,
-        cost=cost,
-        url=url,
-        image_url=image_url,
-    )
+    subscription = Subscription(**values, active=True, end_date=None)
     subscription_repository.add_subscription(subscription)
 
     _commit()
@@ -78,47 +67,37 @@ def update_subscription(
     *,
     subscription_id: int,
     active: bool,
-    service: str,
-    start_date: date,
-    category: Category,
-    billing_period: BillingPeriod,
-    billing_interval: int,
-    billing_date_offset: int,
-    payment_method: PaymentMethod,
-    cost: Decimal,
-    url: str | None,
-    image_url: str | None,
-    as_of: date | None = None,
+    as_of: date,
+    **values: Unpack[SubscriptionInput],
 ) -> Subscription:
-    subscription = _get_subscription(subscription_id)
-    _ensure_service_is_unique(service, subscription_id)
+    subscription = require_subscription(subscription_id)
+    _ensure_service_is_unique(values["service"], subscription_id)
 
     if subscription.active or active:
         end_date = None
         if not active:
-            _, end_date = get_billing_and_expiration_date(
-                start_date, billing_period, billing_interval, billing_date_offset, as_of
+            end_date = get_end_date(
+                values["start_date"],
+                values["billing_period"],
+                values["billing_interval"],
+                values["billing_date_offset"],
+                as_of,
             )
+        for name, value in values.items():
+            setattr(subscription, name, value)
         subscription.active = active
-        subscription.start_date = start_date
         subscription.end_date = end_date
-        subscription.category = category
-        subscription.billing_period = billing_period
-        subscription.billing_interval = billing_interval
-        subscription.billing_date_offset = billing_date_offset
-        subscription.payment_method = payment_method
-        subscription.cost = cost
-
-    subscription.service = service
-    subscription.url = url
-    subscription.image_url = image_url
+    else:
+        subscription.service = values["service"]
+        subscription.url = values["url"]
+        subscription.image_url = values["image_url"]
 
     _commit()
     return subscription
 
 
 def delete_subscription(subscription_id: int) -> Subscription:
-    subscription = _get_subscription(subscription_id)
+    subscription = require_subscription(subscription_id)
     subscription_repository.delete_subscription(subscription)
 
     _commit()
@@ -130,25 +109,16 @@ def _iter_access_events(
     billing_period: BillingPeriod,
     billing_interval: int,
     offset: int,
-    range_start: date,
-    as_of: date | None,
-    range_end: date | None = None,
+    as_of: date,
 ) -> Iterator[date]:
-    effective_start = max(range_start, as_of) if as_of is not None else range_start
-    if range_end is not None and effective_start > range_end:
-        return
-
     shift = timedelta(days=offset)
-    index = _first_renewal_index(start_date, billing_period, billing_interval, effective_start - shift)
-    # Only an explicit evaluation date can mark the initial payment as already paid.
+    index = _first_renewal_index(start_date, billing_period, billing_interval, as_of - shift)
+    # An initial payment on the evaluation date is already paid.
     if offset == 0 and start_date == as_of:
         index = max(index, 1)
 
     while True:
-        event = _renewal_at(start_date, billing_period, billing_interval, index) + shift
-        if range_end is not None and event > range_end:
-            return
-        yield event
+        yield _renewal_at(start_date, billing_period, billing_interval, index) + shift
         index += 1
 
 
@@ -159,7 +129,7 @@ def get_next_access_date(
     offset: int,
     as_of: date,
 ) -> date:
-    return next(_iter_access_events(start_date, billing_period, billing_interval, offset, as_of, as_of))
+    return next(_iter_access_events(start_date, billing_period, billing_interval, offset, as_of))
 
 
 def get_access_renewals(
@@ -167,34 +137,27 @@ def get_access_renewals(
     billing_period: BillingPeriod,
     billing_interval: int,
     offset: int,
-    range_start: date,
+    as_of: date,
     range_end: date,
-    as_of: date | None = None,
 ) -> list[date]:
-    return list(
-        _iter_access_events(start_date, billing_period, billing_interval, offset, range_start, as_of, range_end)
-    )
+    events = _iter_access_events(start_date, billing_period, billing_interval, offset, as_of)
+    return list(takewhile(lambda event: event <= range_end, events))
 
 
-def get_billing_and_expiration_date(
+def get_end_date(
     start_date: date,
     billing_period: BillingPeriod,
     billing_interval: int,
     offset: int,
-    as_of: date | None = None,
-) -> tuple[date, date]:
-    if as_of is None:
-        as_of = local_today(current_app.config["TIMEZONE"])
-
+    as_of: date,
+) -> date:
     index = _first_renewal_index(
         start_date,
         billing_period,
         billing_interval,
         as_of + timedelta(days=1),
     )
-    billing_date = _renewal_at(start_date, billing_period, billing_interval, index)
-
-    return billing_date, billing_date + timedelta(days=offset)
+    return _renewal_at(start_date, billing_period, billing_interval, index) + timedelta(days=offset)
 
 
 def local_today(timezone: tzinfo, now: datetime | None = None) -> date:
@@ -253,7 +216,7 @@ def _renewal_at(
     return start_date + delta
 
 
-def _get_subscription(subscription_id: int) -> Subscription:
+def require_subscription(subscription_id: int) -> Subscription:
     subscription = subscription_repository.get_subscription_by_id(subscription_id)
     if subscription is None:
         raise SubscriptionNotFoundError(subscription_id)

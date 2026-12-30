@@ -98,7 +98,7 @@
           </button>
           <p id="copy-feedback" class="absolute right-0 top-full mt-2 w-max max-w-[calc(100vw-2rem)] rounded-box bg-base-100 px-3 py-2 text-xs shadow-lg empty:hidden" role="status" aria-live="polite"></p>
           <form method="post" action="{{ url_for('auth.logout') }}">
-            {{ logout_form.hidden_tag() }}
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button class="btn btn-ghost btn-sm toolbar-action toolbar-action-danger" type="submit">
               <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                 <path d="M10 17l5-5-5-5M15 12H3"></path>

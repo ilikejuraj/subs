@@ -17,25 +17,28 @@ class NormalizedCost:
 
 
 @dataclass(frozen=True)
-class SubscriptionRow:
+class _Spending:
+    yearly_cost: Fraction
+
+    @property
+    def monthly_cost(self) -> Fraction:
+        return self.yearly_cost / 12
+
+
+@dataclass(frozen=True)
+class SubscriptionRow(_Spending):
     subscription: Subscription
     next_access_date: date | None
-    monthly_cost: Fraction
-    yearly_cost: Fraction
 
 
 @dataclass(frozen=True)
-class SubscriptionSpending:
+class SubscriptionSpending(_Spending):
     service: str
-    monthly_cost: Fraction
-    yearly_cost: Fraction
 
 
 @dataclass(frozen=True)
-class CategorySpending:
+class CategorySpending(_Spending):
     category: Category
-    monthly_cost: Fraction
-    yearly_cost: Fraction
     subscriptions: tuple[SubscriptionSpending, ...]
 
 
@@ -102,7 +105,6 @@ def build_dashboard_data(
             category_subscriptions[subscription.category].append(
                 SubscriptionSpending(
                     service=subscription.service,
-                    monthly_cost=normalized.monthly,
                     yearly_cost=normalized.yearly,
                 )
             )
@@ -111,7 +113,6 @@ def build_dashboard_data(
             SubscriptionRow(
                 subscription=subscription,
                 next_access_date=next_access_date,
-                monthly_cost=normalized.monthly,
                 yearly_cost=normalized.yearly,
             )
         )
@@ -119,7 +120,6 @@ def build_dashboard_data(
     category_spending = tuple(
         CategorySpending(
             category=category,
-            monthly_cost=yearly_cost / 12,
             yearly_cost=yearly_cost,
             subscriptions=tuple(category_subscriptions[category]),
         )

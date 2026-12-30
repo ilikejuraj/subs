@@ -9,22 +9,6 @@ def get_all_subscriptions() -> list[Subscription]:
     return list(result)
 
 
-def get_active_subscriptions() -> list[Subscription]:
-    result = db.session.scalars(
-        db.select(Subscription).where(Subscription.active == True).order_by(Subscription.service)
-    )
-    return list(result)
-
-
-def get_cancelled_subscriptions() -> list[Subscription]:
-    result = db.session.scalars(
-        db.select(Subscription)
-        .where(Subscription.active == False)
-        .order_by(Subscription.service, Subscription.end_date)
-    )
-    return list(result)
-
-
 def get_subscription_by_id(subscription_id: int) -> Subscription | None:
     return db.session.get(Subscription, subscription_id)
 

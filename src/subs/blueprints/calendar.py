@@ -1,6 +1,7 @@
 from flask import Blueprint, Response, abort, current_app
 
 from subs.services.calendar import get_calendar_ics
+from subs.services.subscription import local_today
 
 bp = Blueprint("calendar", __name__)
 
@@ -11,7 +12,7 @@ def ical(token: str) -> Response:
         abort(404)
 
     return Response(
-        get_calendar_ics(),
+        get_calendar_ics(local_today(current_app.config["TIMEZONE"])),
         content_type="text/calendar; charset=utf-8",
         headers={"Content-Disposition": "inline; filename=subscription.ics"},
     )
