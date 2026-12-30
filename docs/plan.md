@@ -32,8 +32,8 @@ Every PR must pass the `check` job. The boxes below come on top of it. Tick a bo
 | 2 | Merged | [#10](https://github.com/ilikejuraj/subs/pull/10) |
 | 3 | Merged | [#11](https://github.com/ilikejuraj/subs/pull/11) |
 | 4 | Merged | [#12](https://github.com/ilikejuraj/subs/pull/12) |
-| 4b | In review | [#13](https://github.com/ilikejuraj/subs/pull/13) |
-| 5 | Not started | |
+| 4b | Merged | [#13](https://github.com/ilikejuraj/subs/pull/13) |
+| 5 | In review | [#14](https://github.com/ilikejuraj/subs/pull/14) |
 | 6 | Not started | |
 | 7 | Not started | |
 | 8 | Not started | |
@@ -124,22 +124,22 @@ Spec: [icons.md](specs/icons.md).
 
 Files: a new migration, `models/subscription.py`, `services/icons.py`, `services/subscription.py`, `forms/subscription.py`, `dashboard_page.py`, `blueprints/subscriptions.py`, the templates, `assets/`, `pyproject.toml`, `uv.lock`, `README.md`, `tests/`, `.claude/skills/verify-subs/`, `CLAUDE.md`.
 
-- [ ] Add the nullable `icon` and `icon_color` columns. The old code ignores them, so the deploy is safe.
-- [ ] Color the header from `icon_color`. No icon counts as black. Black turns near-white in dark mode.
-- [ ] Add `resvg-py` and Pillow, and read the logo color with the rule in the spec.
-- [ ] Add the lookup, the preview route, and the `refresh-icons` command. The command also fills in the colors.
-- [ ] Add the icon and the header colors to `GET /subscriptions/preview`, and color the top of the editor from it.
-- [ ] Let the icon field take a website, and say so in its hint.
-- [ ] Give notifications the color and icon of their service.
-- [ ] **Unit.** Tests cover the order of sources, a timeout, a wrong content type, an oversized file, and an unchanged subscription. No test uses the network.
-- [ ] **Unit.** A save succeeds when every source fails.
-- [ ] **Unit.** The logo color is right for a single-color logo, a gradient, a black logo, a logo on a white tile, and a broken file.
-- [ ] **Unit.** One test draws a real SVG, so the `check` job proves that `resvg-py` works on Linux. The spike ran only on a Mac.
+- [x] Add the nullable `icon` and `icon_color` columns. The old code ignores them, so the deploy is safe.
+- [x] Color the header from `icon_color`. No icon counts as black. Black turns near-white in dark mode.
+- [x] Add `resvg-py` and Pillow, and read the logo color with the rule in the spec.
+- [x] Add the lookup, the preview route, and the `refresh-icons` command. The command also fills in the colors.
+- [x] Add the icon and the header colors to `GET /subscriptions/preview`, and color the top of the editor from it.
+- [x] Let the icon field take a website, and say so in its hint.
+- [x] Give notifications the color and icon of their service.
+- [x] **Unit.** Tests cover the order of sources, a timeout, a wrong content type, an oversized file, and an unchanged subscription. No test uses the network.
+- [x] **Unit.** A save succeeds when every source fails.
+- [x] **Unit.** The logo color is right for a single-color logo, a gradient, a black logo, a logo on a white tile, and a broken file.
+- [x] **Unit.** One test draws a real SVG, so the `check` job proves that `resvg-py` works on Linux. The spike ran only on a Mac.
 - [ ] **Live, in production.** After the deploy, saving a subscription finds its icon and color. This is the first proof that the packages work on Vercel.
-- [ ] **Live.** Add "Netflix", "Voyo" with `voyo.sk` in the icon field, a service with an image link, and an unknown name. Each shows the expected icon or letters.
-- [ ] **Live.** The browser's network log shows no request to another host.
-- [ ] **Perf.** Saving with a lookup takes under 3.5 seconds in the worst case, because the lookup stops at 3 seconds.
-- [ ] **Live.** The header color matches the prototype for Netflix, Spotify, and a service without an icon, in light and dark mode.
+- [x] **Live.** Add "Netflix", "Voyo" with `voyo.sk` in the icon field, a service with an image link, and an unknown name. Each shows the expected icon or letters.
+- [x] **Live.** The browser's network log shows no request to another host.
+- [x] **Perf.** Saving with a lookup takes under 3.5 seconds in the worst case, because the lookup stops at 3 seconds.
+- [x] **Live.** The header color matches the prototype for Netflix, Spotify, and a service without an icon, in light and dark mode.
 - [ ] After the deploy, the owner runs `refresh-icons` once against production.
 
 ## PR 6: guest access
