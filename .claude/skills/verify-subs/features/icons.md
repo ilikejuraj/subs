@@ -71,7 +71,7 @@ Preconditions:
   - `$S check --text "Using your image link."`
   - `$S fill --label "Cost in €" --value ''`
   - `$S click --css '#save-subscription' --then-text "Enter an amount, like 9.99."`
-  - `$S check --css '#subscription-editor form[data-logo=bright] .icon img'`
+  - `$S check --css '#subscription-editor form[style*="--logo: #df2b4b"] .icon img'`
   - `$S fill --label "Cost in €" --value 12.90`
   - `$S fill --label "Repeats every" --value 1`
   - `$S select --css '[name=billing_period]' --value day`
