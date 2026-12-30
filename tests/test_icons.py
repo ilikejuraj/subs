@@ -130,6 +130,7 @@ def test_logo_color_of_a_bitmap(file_format: str) -> None:
         (SVG, b"<!doctype html><title>Not found</title>"),
         (SVG, _svg('<path d="M0 0h8v8H0z"/>')[:-9]),
         (SVG, b'<svg viewBox="0 0 8 8"><path d="M0 0h8v8H0z"/></svg>'),
+        (SVG, b'<?xml version="1.0" encoding="iso-8859-1"?>' + _svg("<!-- \u00e9 -->").decode().encode("latin-1")),
     ],
     ids=[
         "empty",
@@ -142,6 +143,7 @@ def test_logo_color_of_a_bitmap(file_format: str) -> None:
         "page called a drawing",
         "drawing cut off",
         "drawing without its namespace",
+        "drawing in an old encoding",
     ],
 )
 def test_broken_picture_is_not_an_icon(media_type: str, data: bytes) -> None:

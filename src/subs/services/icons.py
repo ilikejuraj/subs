@@ -213,6 +213,7 @@ def _open_bitmap(data: bytes) -> Image.Image:
 
 
 def _draw_svg(data: bytes) -> bytes:
+    data.decode()  # Chromium shows no other encoding, whatever the file declares
     root = ElementTree.fromstring(data)
     if root.tag != _SVG_ROOT:
         raise ValueError("Browsers do not draw this file")
