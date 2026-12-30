@@ -56,8 +56,7 @@ def create_app(test_config: Mapping[str, Any] | None = None) -> Flask:
     @app.after_request
     def set_headers(response: Response) -> Response:
         response.headers["X-Robots-Tag"] = "noindex"
-        if session.get("authenticated"):
-            response.headers["Cache-Control"] = "no-store"
+        response.headers["Cache-Control"] = "no-store"
         return response
 
     return app

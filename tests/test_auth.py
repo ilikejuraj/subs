@@ -109,12 +109,40 @@ def test_browsers_never_store_an_answer_to_the_owner(
     assert response.headers["Cache-Control"] == "no-store"
 
 
-def test_browsers_never_store_the_page_of_an_expired_form(app: Flask, authenticated_client: FlaskClient) -> None:
+@pytest.mark.parametrize(
+    ("method", "path", "status"),
+    [
+        ("GET", "/", 200),
+        ("GET", "/?sort=cost", 200),
+        ("GET", "/login", 200),
+        ("POST", "/login", 200),
+        ("POST", "/logout", 302),
+        ("GET", "/subscriptions/1", 302),
+        ("GET", "/nothing", 404),
+        ("GET", "/calendar/not-the-token.ics", 404),
+    ],
+)
+def test_browsers_never_store_an_answer_to_a_guest(
+    app: Flask, repository: Repository, method: str, path: str, status: int
+) -> None:
+    """A stored page with the login form still holds the passphrase."""
+    response = app.test_client().open(path, method=method, data={"passphrase": "wrong"} if method == "POST" else None)
+
+    assert response.status_code == status
+    assert response.headers["Cache-Control"] == "no-store"
+
+
+def test_browsers_never_store_an_error_page(
+    app: Flask, repository: Repository, monkeypatch: pytest.MonkeyPatch
+) -> None:
     app.config["WTF_CSRF_ENABLED"] = True
+    expired = app.test_client().post("/login")
+    assert (expired.status_code, expired.headers["Cache-Control"]) == (400, "no-store")
 
-    response = authenticated_client.post("/subscriptions/add")
-
-    assert (response.status_code, response.headers["Cache-Control"]) == (400, "no-store")
+    app.config["PROPAGATE_EXCEPTIONS"] = False
+    monkeypatch.setattr("subs.repositories.subscription.get_all_subscriptions", lambda: 1 / 0)
+    broken = app.test_client().get("/")
+    assert (broken.status_code, broken.headers["Cache-Control"]) == (500, "no-store")
 
 
 @pytest.mark.parametrize("path", ["/", "/login", "/subscriptions/1", "/nothing", "/calendar/not-the-token.ics"])
