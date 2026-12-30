@@ -148,19 +148,6 @@ class SubscriptionForm(FlaskForm):
             _validate_cost,
         ],
     )
-    url = URLField(
-        "Service URL",
-        filters=[_strip_optional],
-        validators=[
-            Optional(),
-            URL(require_tld=False, message="URL must be valid."),
-            Regexp(
-                r"^https?://\S+$",
-                flags=re.IGNORECASE,
-                message="URL must use HTTP or HTTPS.",
-            ),
-        ],
-    )
     image_url = URLField(
         "Image URL",
         filters=[_strip_optional],
@@ -186,7 +173,6 @@ class SubscriptionForm(FlaskForm):
             "billing_date_offset": cast(int, self.billing_date_offset.data),
             "payment_method": cast(PaymentMethod, self.payment_method.data),
             "cost": cast(Decimal, self.cost.data),
-            "url": self.url.data,
             "image_url": self.image_url.data,
         }
 

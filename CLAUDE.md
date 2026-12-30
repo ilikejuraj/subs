@@ -41,7 +41,7 @@ All recurrence logic is in `services/subscription.py` and is shared by the dashb
 - `billing_date_offset` (may be negative) shifts the *access* date relative to the *billing* date. The dashboard's next date and calendar events are access dates.
 - Get "today" from `local_today(current_app.config["TIMEZONE"])`, not `date.today()`.
 
-Cancelling sets `end_date` to the next billing date after today plus the offset; reactivating clears it. While a subscription stays cancelled, only `service`, `url`, and `image_url` can change. This rule is enforced in three places that must agree: `update_subscription`, `CANCELLED_PROTECTED_FIELDS` in `forms/editor.py` (used by the update route), and the `data-cancelled-protected` fields in `editor.html`/`editor.mjs`.
+Cancelling sets `end_date` to the next billing date after today plus the offset; reactivating clears it. While a subscription stays cancelled, only `service` and `image_url` can change. This rule is enforced in three places that must agree: `update_subscription`, `CANCELLED_PROTECTED_FIELDS` in `forms/editor.py` (used by the update route), and the `data-cancelled-protected` fields in `editor.html`/`editor.mjs`.
 
 ### Money
 
