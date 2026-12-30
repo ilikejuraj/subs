@@ -1,0 +1,45 @@
+# Things to know before changing Subs
+
+Facts found while planning the overhaul that the code does not make obvious. `CLAUDE.md` covers the architecture.
+
+## Constraints from outside the code
+
+- **Keep `POST /login`.** The login rate limit is a Vercel Firewall rule on that path. If the path moves, the limit silently stops.
+- **Every merge to `main` deploys.** Migrations run before the new code, and the old code runs against the new schema until the deploy finishes. Add columns first. Remove them a release later.
+- **Keep the names `/assets/main.js` and `/assets/main.css`.** Production has no manifest, and `src/subs/assets.py` hardcodes both.
+- **Do not run plain `flask run` to verify work.** The local `.env` can point at the real database. Use the `verify-subs` skill, which replaces every setting.
+- **`uv run ruff format --check .` also checks Python snippets in Markdown files.** Run `uv run ruff format docs` after editing a snippet, or the `check` job fails.
+
+- **CodeRabbit reviews every pull request, but nothing enforces it.** The rules on `main` require only the `check` job and a squash merge. Pull request #1 was merged with open CodeRabbit threads. [handoff.md](handoff.md) says how to tell that a review is complete.
+- **A deploy takes two to four minutes** after a merge, measured on the last three. It runs the checks, the migrations, and the Vercel deploy.
+
+## Rules that are easy to break
+
+- **Cancelling saves pending edits.** Changing the cost and choosing Cancelled in one save must keep the new cost. Browsers do not submit disabled fields, so the form adds them back in a `formdata` listener. With radio buttons, it must add only the checked one.
+- **Editing a cancelled subscription ignores billing fields.** The update route restores the saved values before validation, and the service ignores them again.
+- **Dropping a column needs two releases.** First mark it `deferred=True`, so the running code no longer reads it. A later release drops it. Inserts still name the column, so adding a subscription can fail during the minute of the second deploy.
+- **Renewals count from the original charge date,** never from the previous renewal. A subscription from 31 January renews on 28 February and then on 31 March.
+- **The access date and the billing date differ** when the offset is not zero. Today the dashboard and the calendar feed both show access dates. In the new UI the page shows the billing date and mentions the access date in a note. `get_next_access_date` with an offset of 0 returns the next billing date.
+- **A cancelled subscription keeps its cost** but does not count in totals or shares.
+- **Whole-percent shares can show 0%.** A 7€ yearly charge in a 1,942€ year does. Layouts must handle it.
+- **Monthly cost is yearly cost divided by 12.** Weeks count as 52 a year and days as 365.
+- **The calendar feed contains the cost and payment method** in each event. The token in the address is its only protection.
+
+## Browser behavior
+
+- `<input type="date">` accepts only `YYYY-MM-DD` as its value. Any other format becomes an empty field, and the server then reports a missing date.
+- iOS zooms the page when a focused input has text under 16 px.
+- Many service icons are black on transparent. Put icons on a light tile in dark mode.
+
+## Testing
+
+- The tests replace the repository with a list, so they never run a query. A test that loads `/` without the `repository` fixture tries to reach PostgreSQL. Once `/` is public, several login tests need that fixture.
+- `control-subs` contains asset paths, the dashboard heading, and a rule for "logged in" that the new UI and guest access change. It also cannot show true phone widths, dark mode, or a page without JavaScript.
+- Two copies of the page or the calendar feed are never identical. Every launch has a new port and calendar token, every form has a CSRF token, and every calendar event has a `DTSTAMP`. Remove those before you compare. Make both copies on the same day, because the seed and the next dates depend on today.
+- The date logic has strong tests. Trust `tests/test_recurrence.py` when you refactor it.
+- `verify-subs` finds elements by label and by the ids `#subscription-editor` and `#save-subscription`. A new UI must update `.claude/skills/verify-subs/features/` in the same pull request.
+
+## Noticed, not part of the overhaul
+
+- Two CodeRabbit comments on pull request #1 are still open. Both are minor and about `control-subs`. It does not check that `lsof` exists, and `feed` accepts a page that is not a calendar.
+- `blueprints/calendar.py` compares the token with `!=`. `hmac.compare_digest` avoids leaking timing. The risk is small with a token of 32 characters or more.

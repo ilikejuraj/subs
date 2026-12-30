@@ -1,0 +1,49 @@
+/* Pointing at a control tints it, pressing deepens the tint, selecting fills it solid.
+   Hover and press only set --amount. Everything else follows from it: --tint is mixed over --base. */
+:root{--hover:8%;--press:15%;--tint:var(--ink);--ring:var(--ink);-webkit-tap-highlight-color:transparent;
+  & :is(.tool,.plain,.solid,.yes,.no,.sort span,.seg label:not(:has(:checked)),.f input,.f select,.login input),& :is(a.row,footer a,.del)::before{
+    background-color:color-mix(in srgb,var(--tint) var(--amount,0%),var(--base,transparent))}
+
+  @media(hover:hover){
+    & :is(button,a.row,footer a,.f input,.f select,.login input):not(:disabled):hover,
+    & .seg label:not(:has(:checked,:disabled)):hover{--amount:var(--hover)}
+  }
+  & :is(button,a.row,footer a,.f select):not(:disabled):active,
+  & .seg label:not(:has(:checked,:disabled)):active{--amount:var(--press)}
+  & :is(.f input,.login input):not(:disabled):active{--amount:var(--hover)} /* deeper would hide the placeholder */
+
+  /* Selected */
+  & .sort span{margin:0 -7px;padding:6px 7px;border:0;border-radius:10px}
+  & .sort [aria-pressed=true]{color:var(--paper)}
+  & .sort [aria-pressed=true] span{background:var(--ink)}
+
+  /* On a logo color the tint is black or white, like the text. Mid-tones (luminance .095 to .28) have no
+     contrast to spare, so they take the other one. --lift is 1 for white and 0 for black. */
+  & :is(.today,.head){--hover:11%;--press:18%;--ring:var(--day-ink);
+    --lift:clamp(0,(y - .095)*(y - .183333)*(.28 - y)*10000000,1);
+    --tint:color(from var(--day) xyz-d65 calc(.95*var(--lift)) var(--lift) calc(1.09*var(--lift)))}
+  & .today a.row :is(.cat,.when,.pay){color:color-mix(in srgb,var(--day-ink) min(100%,var(--amount,0%)*20),var(--day-soft))}
+
+  /* Already solid: the text color seeps into the fill, and the text strengthens as much as it needs to stay readable. */
+  & :is(.today,.head) .solid{--base:var(--day-ink);--tint:var(--day);--hover:18%;--press:32%;--far:rgb(from var(--day-ink) calc(255 - r) calc(255 - g) calc(255 - b));
+    color:color-mix(in srgb,var(--far) calc(var(--amount,0%)*1.5),var(--day))}
+  & .del{--tint:var(--alarm);color:color-mix(in srgb,var(--ink) calc(var(--amount,0%)*1.5),var(--alarm))}
+  & .yes{--base:var(--alarm);--tint:#000;--hover:12%;--press:24%} /* white text on red can't get stronger, so the red deepens */
+  & :is(.no,.f input,.f select){--base:var(--fill)}
+  & .login input{--base:var(--paper);--tint:var(--ink);--hover:8%}
+  & :is(.f,.seg) :disabled{--base:transparent;cursor:default}
+
+  /* Text on the page edge stays there. Its tint reaches 10px past it on both sides, and the focus ring follows the tint. */
+  & :is(a.row,footer a,.del){position:relative;isolation:isolate}
+  & :is(a.row,footer a,.del)::before{content:"";position:absolute;z-index:-1;inset:2px -10px;border-radius:10px}
+  & :is(a.row,footer a,.del,.sort button):focus-visible{outline:0}
+  & :is(a.row,footer a,.del):focus-visible::before{outline:3px solid var(--ring)}
+  & .sort :focus-visible span{outline:3px solid var(--ring);outline-offset:2px}
+  @media(min-width:760px){& .today a.row::before{inset:2px -10px 10px}}
+}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--hover:12%;--press:20%}}
+:root[data-theme=dark]{--hover:12%;--press:20%}
+/* Pressing is instant, letting go fades. */
+@media(prefers-reduced-motion:no-preference){
+  :root :is(button,.sort button:not(:active) span,.seg label,select,input):not(:active),:root :is(a.row,footer a,.del):not(:active)::before{transition:background-color .12s,color .12s}
+}

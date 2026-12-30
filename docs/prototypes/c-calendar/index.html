@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Subscriptions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Asap:wdth,wght@75..125,400..900&display=swap" rel="stylesheet">
+<script>
+{const t=new URLSearchParams(location.search).get('theme');if(t)document.documentElement.dataset.theme=t}
+</script>
+<style>
+/* Print is ink and red. Pen is whatever the owner adds: amounts, actions, circled days. */
+:root{color-scheme:light;
+  --wall:#c6dccf;--wall-line:#a5c2b1;--sheet:#fff;--tint:#edf4ef;--grid:#bcd3c5;
+  --ink:#1d2b25;--soft:#475a50;--red:#c0161f;--pen:#2038b8;--on-pen:#fff;
+  --sticker:#fff;--stamp:#2c5a47;--on-stamp:#fff;--cat1:#2c5a47;--cat2:#6d9d84;--cat3:#aecbbb;--shade:rgb(29 60 45/.38)}
+:root[data-theme=dark]{color-scheme:dark;
+  --wall:#1b2a23;--wall-line:#3b5146;--sheet:#273a31;--tint:#2f453a;--grid:#4a6456;
+  --ink:#eef5f0;--soft:#b4c7bb;--red:#ff9a8f;--pen:#b9c6ff;--on-pen:#182147;
+  --sticker:#f4f8f5;--stamp:#b5d3c2;--on-stamp:#1b2a23;--cat1:#cfe6d8;--cat2:#86ad97;--cat3:#567363;--shade:rgb(5 12 9/.6)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;
+  --wall:#1b2a23;--wall-line:#3b5146;--sheet:#273a31;--tint:#2f453a;--grid:#4a6456;
+  --ink:#eef5f0;--soft:#b4c7bb;--red:#ff9a8f;--pen:#b9c6ff;--on-pen:#182147;
+  --sticker:#f4f8f5;--stamp:#b5d3c2;--on-stamp:#1b2a23;--cat1:#cfe6d8;--cat2:#86ad97;--cat3:#567363;--shade:rgb(5 12 9/.6)}}
+
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%;background:var(--wall)}
+body{--mark:var(--ink);--on-mark:var(--sheet);font:500 1rem/1.35 Asap,"Avenir Next",system-ui,sans-serif;color:var(--ink);background:var(--wall);
+  font-variant-numeric:lining-nums;-webkit-tap-highlight-color:transparent;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(2.5rem + env(safe-area-inset-bottom)) env(safe-area-inset-left)}
+body.owner{--mark:var(--pen);--on-mark:var(--on-pen)}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;text-align:inherit}
+:focus-visible{outline:3px solid var(--mark);outline-offset:2px;border-radius:4px}
+h2:focus{outline:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.pen{color:var(--pen);font-weight:650;font-variant-numeric:lining-nums tabular-nums;white-space:nowrap}
+
+.btn{min-height:44px;padding:0 1.05rem;border-radius:8px;font-weight:650;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+.btn.solid{background:var(--mark);color:var(--on-mark)}
+.btn.line{box-shadow:inset 0 0 0 2px var(--mark);color:var(--mark)}
+.btn.plain{padding:0 .75rem;color:var(--ink)}
+.btn.plain:hover{text-decoration:underline;text-underline-offset:.25em}
+.btn.danger{color:var(--red)}
+.btn.danger.solid{background:var(--red);color:var(--sheet)}
+.square{flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:8px}
+.square svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.square:disabled{opacity:.3;cursor:default}
+
+/* Navigation bar */
+nav{display:flex;align-items:center;gap:.4rem;padding:.6rem 1rem;position:relative}
+nav h1{font-size:1.125rem;font-weight:700;margin-right:auto}
+.tools{display:flex}
+
+/* The sheet */
+.sheet{background:var(--sheet);padding:.35rem .75rem 1rem;position:relative}
+.head{display:flex;align-items:center;padding:0 .25rem .1rem}
+.head h2{white-space:nowrap;font-size:1.8rem;line-height:1.15;font-weight:850;letter-spacing:-.015em;margin-right:auto}
+.head .btn{padding:0 .4rem;color:var(--mark)}
+.pages{position:relative;perspective:1400px}
+.page{width:100%;border-collapse:collapse;table-layout:fixed;background:var(--sheet)}
+.page th{font-size:.875rem;font-weight:600;color:var(--soft);text-align:left;padding:.1rem 0 .3rem .35rem}
+.page th.sun,.page .n.sun{color:var(--red)}
+.page td{height:66px;padding:0;border:1.5px solid var(--grid);vertical-align:top;position:relative}
+.page td.we{background:var(--tint)}
+.day{display:flex;flex-direction:column;align-items:flex-start;width:100%;height:100%;min-height:63px;padding:.2rem .2rem .2rem .3rem;position:relative}
+.day .n{font-size:1.1875rem;line-height:1.35;font-weight:800;display:inline-block;position:relative;font-variant-numeric:lining-nums}
+td.out .n{color:var(--soft);font-weight:500}
+td.out .n.sun{color:var(--red)}
+td.past .stick{opacity:.5}
+.day .sum{display:none}
+.stuck{display:flex;flex-wrap:wrap;gap:3px;margin-top:1px}
+.stuck .stick{width:31px;height:31px}
+.stuck.two{gap:2px}.stuck.two .stick{width:20px;height:20px;margin-top:5px}
+.stuck.many{margin-top:-2px;gap:2px}.stuck.many .stick{width:18px;height:18px}
+.entry{display:flex;align-items:center;gap:.4rem;min-width:0}
+.entry b{display:none}
+@media (hover:hover){button.day:hover .n{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:3px}}
+td.picked{box-shadow:inset 0 0 0 3px var(--mark)}
+/* The red window that slides over a printed calendar */
+td.today::after{content:"";position:absolute;inset:-4px;border:4px solid var(--red);border-radius:7px;pointer-events:none;z-index:2}
+/* A pen ring round the date */
+td.ring .n::after{content:"";position:absolute;inset:-.12em -.36em -.1em -.34em;border:2.5px solid var(--mark);border-radius:52% 48% 55% 45%/50% 56% 44% 50%;transform:rotate(-7deg)}
+
+.stick{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:22%;background:var(--sticker);overflow:hidden;position:relative}
+.stick img{width:100%;height:100%;object-fit:contain;display:block}
+:root .stick.pad img{width:82%;height:82%}
+.stick.letters{background:var(--stamp);color:var(--on-stamp);font-weight:800;line-height:1;container-type:size}
+.stick.letters i{font-style:normal;font-size:58cqh;font-stretch:90%}
+.stick.letters.l2 i{font-size:48cqh}
+.stick.ends::after{content:"";position:absolute;inset:0;background:linear-gradient(to top right,transparent calc(50% - 2.5px),var(--sticker) calc(50% - 2.5px) calc(50% - 1.5px),var(--red) calc(50% - 1.5px) calc(50% + 1.5px),var(--sticker) calc(50% + 1.5px) calc(50% + 2.5px),transparent calc(50% + 2.5px))}
+
+.sums{padding:.8rem .3rem 0;font-size:1.0625rem;max-width:34rem;text-wrap:pretty}
+.split{padding:.8rem .3rem 0}
+.bar{display:flex;gap:2px;height:14px;border-radius:3px;overflow:hidden}
+.bar span:nth-child(1),.key li:nth-child(1)::before{background:var(--cat1)}
+.bar span:nth-child(2),.key li:nth-child(2)::before{background:var(--cat2)}
+.bar span:nth-child(3),.key li:nth-child(3)::before{background:var(--cat3)}
+.key{list-style:none;padding:0;display:flex;justify-content:space-between;gap:.75rem;margin-top:.45rem;font-size:.9375rem;line-height:1.3}
+.key li{display:grid;grid-template-columns:auto auto;gap:0 .4rem;align-items:center}
+.key li>span+span{grid-column:2}
+.key li::before{content:"";width:11px;height:11px;border-radius:2px}
+.key .pen{margin-left:.35rem}
+
+/* The list */
+.list{padding:.5rem 1rem 0}
+.pickers{display:flex;gap:.25rem;margin-left:-.1rem}
+.pick{position:relative;display:inline-flex;align-items:center;font-weight:650}
+.pick select{appearance:none;background:none;border:0;min-height:44px;padding:0 1.5rem 0 .1rem;margin-right:.5rem;font-size:1rem;font-weight:650;cursor:pointer;border-radius:4px;field-sizing:content}
+.pick select option{color:#1d2b25;background:#fff}
+.pick svg{position:absolute;right:.6rem;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.group h3{font-size:1.25rem;font-weight:800;padding:.55rem 0 .2rem;letter-spacing:-.005em}
+.group+.group h3{padding-top:1.35rem}
+.group ul{list-style:none;padding:0}
+.group li+li{border-top:1.5px solid var(--wall-line)}
+.row{display:grid;grid-template-columns:2.3rem 40px minmax(0,1fr) auto;gap:0 .7rem;align-items:center;width:100%;min-height:64px;padding:.5rem 0}
+@media (hover:hover){.row:hover .name{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}}
+.when{text-align:center;line-height:1.05}
+.when b{display:block;font-size:1.5rem;font-weight:800}
+.when.sun b{color:var(--red)}
+.when span{font-size:.875rem;color:var(--soft)}
+.name{display:block;font-size:1.0625rem;font-weight:700;line-height:1.2;text-wrap:balance}
+.about{display:block;font-size:.9375rem;color:var(--soft)}
+.cost{text-align:right;line-height:1.2}
+.cost .pen{display:block;font-size:1.0625rem}
+.cost small{display:block;font-size:.875rem;color:var(--soft)}
+.off .stick{filter:grayscale(1);opacity:.75}
+.empty{padding:1rem 0;color:var(--soft)}
+
+/* Dialogs */
+dialog{border:0;padding:0;color:var(--ink);background:var(--sheet);max-width:none;max-height:none;overscroll-behavior:contain}
+dialog::backdrop{background:var(--shade)}
+#panel{width:100%;height:100dvh;margin:0}
+#panel.short{height:fit-content;margin:auto 0 0;border-radius:14px 14px 0 0}
+.form{display:flex;flex-direction:column;min-height:100%}
+.top{display:flex;align-items:center;padding:calc(.5rem + env(safe-area-inset-top)) .5rem .35rem 1rem;position:sticky;top:0;background:var(--sheet);z-index:3}
+.short .top{padding-top:.6rem}
+.top h2{font-size:1.4rem;font-weight:800;margin-right:auto}
+.fields{padding:.25rem 1rem 1.25rem;display:grid;gap:1.05rem;grid-template-columns:repeat(12,minmax(0,1fr));column-gap:.6rem}
+.fields>*{grid-column:1/-1;min-width:0}.fields>.half{grid-column:span 6}.fields>.less{grid-column:span 5}.fields>.more{grid-column:span 7}
+.f>span:first-child,legend{display:block;font-weight:650;padding:0;margin-bottom:.3rem;font-size:.9375rem}
+.f{display:block}
+.f input,.f select,.every input,.every select{width:100%;height:48px;padding:0 .75rem;background:var(--tint);border:2px solid var(--soft);border-radius:8px;font-size:1.0625rem;font-weight:500;min-width:0;appearance:none}
+.f select,.every select{background-image:linear-gradient(45deg,transparent 50%,var(--ink) 50%),linear-gradient(-45deg,transparent 50%,var(--ink) 50%);background-size:6px 6px;background-position:right 17px center,right 11px center;background-repeat:no-repeat;padding-right:2rem;text-overflow:ellipsis}
+.f select option,.every select option{color:#1d2b25;background:#fff}
+input:focus-visible,select:focus-visible{outline-offset:0}
+.f input.money{color:var(--pen);font-weight:650}
+.hint{font-size:.9375rem;color:var(--soft);margin-top:.35rem;font-weight:500;display:block}
+.who{display:grid;grid-template-columns:64px minmax(0,1fr);gap:0 .9rem;align-items:end}
+.who .stick{width:64px;height:64px;grid-row:1}
+.who .hint{grid-column:1/-1}
+.who .stick:not(.letters){box-shadow:0 0 0 1.5px var(--grid)}
+fieldset{border:0;padding:0;min-width:0}
+.choice{display:flex;border:2px solid var(--soft);border-radius:8px;overflow:hidden}
+.choice label{flex:1 1 auto;position:relative;min-height:46px;display:grid;place-items:center;padding:0 .5rem;cursor:pointer;font-weight:600}
+.choice label+label{border-left:2px solid var(--soft)}
+.choice input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.choice label:has(:checked){background:var(--ink);color:var(--sheet)}
+.choice label:has(:focus-visible){outline:3px solid var(--mark);outline-offset:-5px}
+.every{display:grid;grid-template-columns:3.4rem minmax(0,1fr);gap:.4rem}.every select{padding-left:.6rem;padding-right:1.7rem}
+.locked{display:none;border-left:4px solid var(--red);padding:.1rem 0 .1rem .8rem}
+.is-cancelled .locked{display:block}
+fieldset:disabled .choice,.f input:disabled,.f select:disabled,.every :disabled{border-style:dashed;border-color:var(--grid);background-color:transparent;color:var(--soft);opacity:1;-webkit-text-fill-color:var(--soft);cursor:not-allowed}
+fieldset:disabled .choice label{cursor:not-allowed;border-color:var(--grid)}
+fieldset:disabled .choice label:has(:checked){background:var(--tint);color:var(--ink)}
+.f select:disabled,.every select:disabled{background-image:none}
+.f input[readonly]{border-style:dashed;border-color:var(--grid);background:none}
+.coming{font-size:1rem;text-wrap:pretty}
+.err{color:var(--red);font-weight:650;margin-top:.4rem;font-size:1rem}
+.foot{margin-top:auto;position:sticky;bottom:0;background:var(--sheet);border-top:1.5px solid var(--grid);display:flex;gap:.5rem;align-items:center;padding:.7rem 1rem calc(.7rem + env(safe-area-inset-bottom));z-index:3}
+.foot p{font-weight:650;margin-right:auto;line-height:1.25}
+.foot .push{margin-left:auto}
+.detail{padding:.2rem 1rem 1.4rem;display:grid;grid-template-columns:64px 1fr;gap:.2rem 1rem;align-items:center}
+.detail .stick{width:64px;height:64px}
+.detail p{text-wrap:pretty}
+.detail .all{grid-column:1/-1;margin-top:.7rem}
+.detail a{color:inherit;font-weight:650;display:inline-flex;align-items:center;min-height:44px;text-underline-offset:.25em}
+#login{width:min(22rem,calc(100% - 2rem));margin:calc(4rem + env(safe-area-inset-top)) 1rem auto auto;border-radius:10px;overflow:visible}
+#login form{padding:1rem}
+#login .go{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.5rem;align-items:end}
+#login .err{min-height:0}
+#login .btn{height:48px}
+
+@media (max-width:699px){
+  .tools{display:none;position:absolute;right:1rem;top:calc(100% - .3rem);z-index:9;flex-direction:column;background:var(--sheet);border-radius:10px;padding:.3rem;box-shadow:0 6px 24px var(--shade)}
+  .tools.open{display:flex}
+  .tools .btn{justify-content:flex-start;padding:0 1rem}
+}
+@media (max-width:389px){.head h2{font-size:1.6rem}.stuck.two .stick,.stuck.many .stick{width:18px;height:18px}.day{padding-right:.1rem}}
+
+/* iPad: the sheet hangs with wall around it, the list runs in two columns under it */
+@media (min-width:700px){
+  .menu{display:none}
+  body{padding-left:max(1.5rem,env(safe-area-inset-left));padding-right:max(1.5rem,env(safe-area-inset-right))}
+  nav{padding:.8rem 0}
+  nav h1{font-size:1.25rem}
+  .sheet{padding:.9rem 1.25rem 1.25rem;border-radius:3px;box-shadow:0 1px 0 var(--wall-line),0 14px 22px -16px var(--shade)}
+  .head{padding:0 0 .3rem}
+  .head h2{font-size:3rem;line-height:1.1}
+  .page th{font-size:1rem;padding-left:.5rem}
+  .page td{height:102px}
+  .day{min-height:99px;padding:.3rem .5rem .45rem}
+  .day .n{font-size:1.75rem;line-height:1.15}
+  .day .sum{display:block;position:absolute;top:.6rem;right:.45rem;font-size:.9375rem}
+  .stuck,.stuck.two,.stuck.many{gap:6px;margin-top:.45rem}
+  .stuck .stick{width:42px;height:42px}
+  .stuck.two .stick{width:38px;height:38px;margin-top:0}
+  .stuck.many .stick{width:27px;height:27px;margin-top:0}
+  .below{display:grid;grid-template-columns:1fr 1fr;gap:0 2rem;align-items:start}
+  .below:not(:has(.sums)){grid-template-columns:1fr}
+  .list{padding:.9rem 0 0}
+  .group ul{display:grid;grid-template-columns:1fr 1fr;gap:0 2.5rem}
+  .group li,.group li+li{border:0;border-top:1.5px solid var(--wall-line)}
+  .group li:nth-child(-n+2){border-top:0}
+  #panel,#panel.short{width:34rem;height:fit-content;max-height:calc(100dvh - 3rem);margin:auto;border-radius:12px}
+  .top{padding:1rem .75rem .5rem 1.5rem}
+  .fields{padding:.25rem 1.5rem 1.5rem}
+  .foot{padding:.8rem 1.5rem}
+  .detail{padding:.2rem 1.5rem 1.5rem}
+  #login{margin-right:1.5rem;margin-top:4.4rem}
+}
+/* MacBook, iPad sideways: list beside the sheet, and the editor covers the list so the grid stays in view */
+@media (min-width:1000px){
+  body{--side:21rem;padding-left:1.75rem;padding-right:1.75rem}
+  .desk{display:grid;grid-template-columns:minmax(0,1fr) var(--side);gap:0 2rem;align-items:start;max-width:96rem;margin:auto}
+  nav{max-width:96rem;margin:auto}
+  .sheet{position:sticky;top:1rem}
+  .page td{height:92px}.day{min-height:89px}
+  .list{padding:0}
+  .group ul{display:block}
+  .group li:nth-child(2){border-top:1.5px solid var(--wall-line)}
+  #panel{box-shadow:-12px 0 32px -12px var(--shade);margin:0 0 0 auto;height:100dvh;max-height:none;width:calc(var(--side) + 3.75rem);border-radius:0}
+  #panel.short{margin:4.4rem 1.75rem auto auto;width:var(--side);box-shadow:0 0 0 1.5px var(--grid),0 12px 28px -10px var(--shade);height:fit-content;border-radius:12px}
+  #panel::backdrop{background:none}
+  .fields{padding-left:1.75rem;padding-right:1.75rem}.top{padding-left:1.75rem}.foot{padding-left:1.75rem;padding-right:1.75rem}
+}
+@media (min-width:1280px){
+  body{--side:24.5rem}
+  .page td{height:112px}.day{min-height:109px}
+  .day{padding:.35rem .55rem .4rem}
+  .stuck,.stuck.two,.stuck.many{flex-direction:column;flex-wrap:nowrap;gap:4px;margin-top:.3rem}
+  .stuck .stick,.stuck.two .stick{width:30px;height:30px}
+  .stuck.many .stick{width:20px;height:20px}
+  .entry b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:.9063rem;line-height:1.05;font-weight:600;font-stretch:80%}
+  .stuck.many{gap:3px}.stuck.many .entry b{-webkit-line-clamp:1}
+  td.past .entry b{color:var(--soft)}
+}
+@media (min-width:1000px) and (min-height:1000px){.page td{height:132px}.day{min-height:129px}}
+
+/* Months turn over the top edge, like the paper does */
+.turn{position:absolute;inset:0 0 auto;transform-origin:top;z-index:4;pointer-events:none}
+.turn.up{animation:up .28s ease-in forwards}
+.turn.down{animation:up .28s ease-out reverse both}
+@keyframes up{to{transform:rotateX(88deg)}}
+@media (prefers-reduced-motion:reduce){.turn{display:none}}
+</style>
+</head>
+<body>
+<nav aria-label="Main">
+  <h1>Subscriptions</h1>
+  <div id="nav" style="display:contents"></div>
+</nav>
+<main class="desk">
+  <section class="sheet" aria-label="Calendar">
+    <div class="head"><h2 id="month" aria-live="polite"></h2>
+      <button class="btn" id="now" hidden>Today</button>
+      <button class="square" id="prev" aria-label="Previous month"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button class="square" id="next" aria-label="Next month"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+    <div class="pages" id="pages"></div>
+    <div class="below" id="below"></div>
+  </section>
+  <section class="list" aria-label="All subscriptions">
+    <div class="pickers">
+      <label class="pick"><span class="sr">Show</span><select data-t="filter" id="filter"><option value="all">All subscriptions</option><option value="active">Active</option><option value="cancelled">Cancelled</option></select><svg viewBox="0 0 24 24"><path d="M4 8l8 8 8-8"/></svg></label>
+      <label class="pick"><span class="sr">Sort</span><select data-t="sort" id="sort"><option value="date">by next date</option><option value="name">by name</option><option value="cost">by cost</option></select><svg viewBox="0 0 24 24"><path d="M4 8l8 8 8-8"/></svg></label>
+    </div>
+    <div id="groups"></div>
+  </section>
+</main>
+<div class="sr" role="status" id="say"></div>
+<dialog id="panel" aria-labelledby="ptitle"></dialog>
+<dialog id="login" aria-label="Log in"><form method="dialog" novalidate>
+  <div class="go"><label class="f"><span>Passphrase</span><input type="password" data-t="login-input" autocomplete="current-password" aria-describedby="wrong"></label>
+  <button class="btn solid" data-t="login-submit">Log in</button></div>
+  <p class="err" id="wrong" role="alert" data-t="login-error" hidden></p>
+</form></dialog>
+
+<script src="../shared/data.js"></script>
+<script>
+const $=(s,r=document)=>r.querySelector(s), q=new URLSearchParams(location.search);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const M=['January','February','March','April','May','June','July','August','September','October','November','December'], WD=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+// Dates are ISO strings, computed in UTC.
+const D=s=>new Date(s+'T00:00Z'), iso=d=>d.toISOString().slice(0,10), plus=(s,n)=>{const d=D(s);d.setUTCDate(d.getUTCDate()+n);return iso(d)};
+const dow=s=>(D(s).getUTCDay()+6)%7, day=s=>+s.slice(8), mon=s=>M[+s.slice(5,7)-1];
+const long=s=>`${day(s)} ${mon(s)}${s.slice(0,4)===today.slice(0,4)?'':' '+s.slice(0,4)}`;
+// Three coming dates in words, with the year said once.
+const renews=ds=>{const t=ds.map((d,i)=>{const y=d.slice(0,4),n=ds[i+1]?.slice(0,4);return `${day(d)} ${mon(d)}${n===y||(y===today.slice(0,4)&&!n)?'':' '+y}`});return `Renews on ${t[0]}, then ${t.slice(1).join(' and ')}.`};
+const shiftMonth=(ym,n)=>{const [y,m]=ym.split('-').map(Number),t=y*12+m-1+n;return `${Math.floor(t/12)}-${String(t%12+1).padStart(2,'0')}`};
+function billing(s,n){const k=n*s.billingInterval;
+  if(s.billingPeriod==='day')return plus(s.startDate,k); if(s.billingPeriod==='week')return plus(s.startDate,7*k);
+  const ym=shiftMonth(s.startDate.slice(0,7),k*(s.billingPeriod==='year'?12:1)),[y,m]=ym.split('-').map(Number);
+  return ym+'-'+String(Math.min(day(s.startDate),new Date(Date.UTC(y,m,0)).getUTCDate())).padStart(2,'0')}
+function access(s,from,to){const out=[];if(!s.startDate||!(s.billingInterval>0))return out;
+  for(let n=0;n<9000;n++){const d=plus(billing(s,n),+s.accessOffsetDays||0);if(d>to)break;if(d>=from)out.push(d)}return out}
+const nextOf=s=>access(s,today,'2046-01-01')[0]||null;
+function endFor(s){for(let n=0;n<9000;n++){const b=billing(s,n);if(b>today)return plus(b,+s.accessOffsetDays||0)}}
+const sched=(n,p)=>n==1?{day:'Daily',week:'Weekly',month:'Monthly',year:'Yearly'}[p]:`Every ${n} ${p}s`;
+const euro=n=>n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})+String.fromCharCode(8364), num=s=>+String(s).replace(/[^\d.]/g,'');
+const perYear=(c,s)=>c*{day:365,week:365/7,month:12,year:1}[s.billingPeriod]/s.billingInterval;
+const letters=n=>{const w=(n.match(/[\p{L}\p{N}]+/gu)||[]).filter(x=>!['v','a','the','of'].includes(x.toLowerCase()));return !w.length?'?':(w[1]?w[0][0]+w[1][0]:w[0][0]).toUpperCase()};
+
+let S, saved, role=q.get('role')==='owner'?'owner':'guest';
+S=SUBS.view(role);
+const today=S.today, FIRST='2026-12', LAST='2027-12';
+const found=Object.fromEntries(SUBS.view('guest').subscriptions.filter(s=>s.icon&&!s.iconIsCustom).map(s=>[s.service.toLowerCase(),s.icon]));
+let ym=today.slice(0,7), picked=null, ringed=null, sort='date', filter='all';
+const owner=()=>S.owner, wide=()=>matchMedia('(min-width:1000px)').matches, priv=s=>S.owner?.subscriptions[s.id];
+
+function stick(s,cls=''){
+  if(!s.icon){const l=s.letters||letters(s.service);return `<span class="stick letters l${l.length} ${cls}" aria-hidden="true"><i>${esc(l)}</i></span>`}
+  const pad=!s.iconIsCustom&&!/^(adobe|disney)/i.test(s.service);
+  return `<span class="stick ${pad?'pad':''} ${cls}" aria-hidden="true"><img src="${esc(s.icon)}" alt=""></span>`}
+
+function entriesFor(from,to){const map={};
+  for(const s of S.subscriptions){
+    if(s.active)for(const d of access(s,from,to))(map[d]??=[]).push({s});
+    else if(s.endDate>=from&&s.endDate<=to)(map[s.endDate]??=[]).push({s,ends:true})}
+  return map}
+
+function pageHTML(ym){
+  const a=ym+'-01', start=plus(a,-dow(a)), last=plus(shiftMonth(ym,1)+'-01',-1), end=plus(last,6-dow(last)), map=entriesFor(start,end);
+  const ring=new Set(ringed?(ringed.active===false?[ringed.endDate]:access(ringed,start,end)):[]);
+  let h=`<table class="page"><caption class="sr">Renewals in ${mon(a)} ${ym.slice(0,4)}</caption><thead><tr>${WD.map((d,i)=>`<th scope="col" class="${i==6?'sun':''}">${d}</th>`).join('')}</tr></thead><tbody>`;
+  for(let d=start;d<=end;d=plus(d,1)){
+    const w=dow(d), es=map[d]||[], c=[w==6&&'sun',w>4&&'we',d.slice(0,7)!==ym&&'out',d<today&&'past',d===today&&'today',d===picked&&'picked',ring.has(d)&&'ring'].filter(Boolean).join(' ');
+    if(!w)h+='<tr>';
+    const n=`<span class="n ${w==6?'sun':''}">${day(d)}</span>`;
+    if(es.length){
+      const sum=owner()?es.filter(e=>!e.ends).reduce((t,e)=>t+num(priv(e.s).cost),0):0;
+      h+=`<td class="${c}"${d===today?' aria-current="date"':''}><button class="day" data-day="${d}" aria-pressed="${d===picked}" aria-label="${long(d)}: ${es.map(e=>esc(e.s.service)+(e.ends?' ends':'')).join(', ')}">${n}${sum?`<span class="sum pen">${euro(sum)}</span>`:''}<span class="stuck ${es.length>2?'many':es.length>1?'two':''}">${es.map(e=>`<span class="entry">${stick(e.s,e.ends?'ends':'')}<b>${esc(e.s.service)}${e.ends?' ends':''}</b></span>`).join('')}</span></button></td>`;
+    }else h+=`<td class="${c}"${d===today?' aria-current="date"':''}><div class="day">${n}</div></td>`;
+    if(w==6)h+='</tr>'}
+  return h+'</tbody></table>'}
+
+function drawPage(turn){
+  const box=$('#pages'), old=box.querySelector('.page:not(.turn)'), html=pageHTML(ym);
+  box.querySelectorAll('.turn').forEach(e=>e.remove());
+  if(turn&&old){
+    const flap=document.createElement('div');flap.className='turn '+(turn>0?'up':'down');flap.setAttribute('aria-hidden','true');flap.inert=true;
+    flap.innerHTML=turn>0?old.outerHTML:html;box.innerHTML=html;box.append(flap);
+    flap.onanimationend=()=>flap.remove();setTimeout(()=>flap.remove(),400);
+  }else box.innerHTML=html;
+  $('#month').textContent=`${mon(ym+'-01')} ${ym.slice(0,4)}`;
+  $('#prev').disabled=ym<=FIRST;$('#next').disabled=ym>=LAST;$('#now').hidden=ym===today.slice(0,7)}
+
+function drawBelow(){
+  const o=owner(); let h='';
+  if(o){const map=entriesFor(ym+'-01',plus(shiftMonth(ym,1)+'-01',-1));
+    const t=Object.values(map).flat().filter(e=>!e.ends).reduce((n,e)=>n+num(priv(e.s).cost),0), p=x=>`<span class="pen">${x}</span>`;
+    h+=`<p class="sums">${mon(ym+'-01')} comes to ${p(euro(t))}. An average month is ${p(o.totals.monthly)}, a year ${p(o.totals.yearly)}.</p>`}
+  h+=`<div class="split"><div class="bar" aria-hidden="true">${S.categories.map(c=>`<span style="flex:${c.sharePercent} 0 0"></span>`).join('')}</div>
+   <ul class="key" aria-label="Spending by category">${S.categories.map(c=>`<li><span>${c.category}</span><span>${c.sharePercent}%${o?` <span class="pen">${o.categories[c.category].monthly}</span>`:''}</span></li>`).join('')}</ul></div>`;
+  $('#below').innerHTML=h}
+
+function row(s,date){
+  const d=date||(s.active?s.nextDate:s.endDate), p=priv(s), far=d.slice(0,4)!==today.slice(0,4)&&d>plus(today,330)||d<today&&!s.active;
+  const about=s.active?`${s.schedule}, ${s.category.toLowerCase()}`:`${d<today?'Ended':'Ending'}, was ${s.schedule[0].toLowerCase()+s.schedule.slice(1)}, ${s.category.toLowerCase()}`;
+  return `<li class="${s.active?'':'off'}"><button class="row" data-t="row" data-id="${s.id}">
+    <span class="when ${dow(d)==6?'sun':''}"><b>${day(d)}</b><span>${mon(d).slice(0,3)}${far?` ’${d.slice(2,4)}`:''}</span></span>${stick(s)}
+    <span><span class="name">${esc(s.service)}</span><span class="about">${about}</span></span>
+    ${p?`<span class="cost"><span class="pen">${p.cost}</span>${s.active&&s.schedule!=='Monthly'?`<small>${p.monthly} a month</small>`:''}</span>`:''}</button></li>`}
+
+function drawList(){
+  const by={date:(a,b)=>a[1].localeCompare(b[1])||a[0].service.localeCompare(b[0].service),name:(a,b)=>a[0].service.localeCompare(b[0].service),cost:(a,b)=>a[0].costRank-b[0].costRank}[sort];
+  const act=filter==='cancelled'?[]:S.subscriptions.filter(s=>s.active), can=filter==='active'?[]:S.subscriptions.filter(s=>!s.active), name=mon(ym+'-01'), isNow=ym===today.slice(0,7), g=[];
+  if(picked){const es=entriesFor(picked,picked)[picked]||[];if(es.length)g.push([`${['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'][dow(picked)]} ${long(picked)}`,es.map(e=>[e.s,picked])])}
+  const shown=new Set(g.flatMap(x=>x[1].map(y=>y[0].id)));
+  if(sort==='date'){const inM=[],rest=[];
+    for(const s of act){if(shown.has(s.id))continue;const d=access(s,isNow?today:ym+'-01',plus(shiftMonth(ym,1)+'-01',-1))[0];d?inM.push([s,d]):rest.push([s,s.nextDate])}
+    g.push([isNow?`Still to come in ${name}`:`In ${name}`,inM.sort(by)],[isNow?`After ${name}`:`Not in ${name}`,rest.sort(by)]);
+  }else g.push([sort==='name'?'Active':'Most expensive over a year first',act.filter(s=>!shown.has(s.id)).map(s=>[s,s.nextDate]).sort(by)]);
+  g.push(['Cancelled',can.filter(s=>!shown.has(s.id)).map(s=>[s,s.endDate]).sort(by)]);
+  $('#groups').innerHTML=g.filter(x=>x[1].length).map(([t,rs])=>`<div class="group"><h3>${t}</h3><ul>${rs.map(r=>row(...r)).join('')}</ul></div>`).join('')||`<p class="empty">Nothing here yet.</p>`}
+
+function drawNav(){document.body.classList.toggle('owner',!!owner());
+  $('#nav').innerHTML=owner()?`<div class="tools" id="tools"><button class="btn plain" data-t="calendar-copy">Copy calendar link</button><button class="btn plain" data-t="logout">Log out</button></div>
+    <button class="btn solid" data-t="add">Add</button><button class="square menu" data-t="menu" aria-label="More" aria-expanded="false" aria-controls="tools"><svg viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="4"/></svg></button>`
+    :`<button class="btn line" data-t="login-open">Log in</button>`}
+function draw(turn){drawNav();drawPage(turn);drawBelow();drawList()}
+function go(n){const t=typeof n==='string'?n:shiftMonth(ym,n);if(t<FIRST||t>LAST||t===ym)return;const dir=t>ym?1:-1;ym=t;picked=null;drawPage(dir);drawBelow();drawList()}
+
+function recount(){const o=owner(), act=S.subscriptions.filter(s=>s.active);let total=0;const cat={};
+  for(const s of S.subscriptions){const p=priv(s),y=perYear(num(p.cost),s);p._y=y;p.yearly=euro(y);p.monthly=euro(y/12);s.schedule=sched(s.billingInterval,s.billingPeriod);if(s.active){s.nextDate=nextOf(s);total+=y;cat[s.category]=(cat[s.category]||0)+y}}
+  [...S.subscriptions].sort((a,b)=>priv(b)._y-priv(a)._y).forEach((s,i)=>s.costRank=i);
+  act.forEach(s=>s.sharePercent=Math.round(100*priv(s)._y/total));S.activeCount=act.length;
+  o.totals={monthly:euro(total/12),yearly:euro(total)};
+  S.categories=Object.entries(cat).sort((a,b)=>b[1]-a[1]).map(([c,y])=>{o.categories[c]={monthly:euro(y/12),yearly:euro(y)};return{category:c,sharePercent:Math.round(100*y/total)}})}
+
+/* Panel: the editor for the owner, public details for a guest */
+const panel=$('#panel'); let before=null;
+const X=`<button type="button" class="square" data-t="editor-close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+function ring(s,jump){ringed=s;if(s&&jump&&wide()){const d=s.active===false?s.endDate:nextOf(s);const t=d?.slice(0,7);if(t&&t>=FIRST&&t<=LAST&&t!==ym){before??=ym;ym=t}}drawPage();drawBelow()}
+panel.addEventListener('close',()=>{panel.innerHTML='';ringed=null;if(before){ym=before;before=null}draw()});
+
+function details(s){const later=access(s,today,'2046-01-01').slice(0,3);
+  panel.className='short';panel.removeAttribute('data-t');
+  panel.innerHTML=`<div class="top"><h2 id="ptitle" tabindex="-1">${esc(s.service)}</h2>${X.replace('editor-close','details-close')}</div><div class="detail">${stick(s)}
+   <p>${s.schedule}, ${s.category.toLowerCase()}.${s.active?` ${s.sharePercent<1?'Less than 1':s.sharePercent}% of the spending.`:''}</p>
+   <p class="all">${s.active?renews(later):`${s.endDate<today?'Ended':'Ends'} on ${long(s.endDate)}.`}</p>
+   ${s.url?`<p class="all" style="margin-top:0"><a href="${esc(new URL(s.url).origin)}" rel="noreferrer">${esc(new URL(s.url).hostname.replace(/^www\./,''))}</a></p>`:''}</div>`;
+  if(!panel.open)panel.showModal();$('#ptitle').focus();ring(s,true)}
+
+function editor(s,del){
+  const isNew=!s, p=s?priv(s):{}, v=s||{service:'',category:'Essential',active:true,startDate:today,billingInterval:1,billingPeriod:'month',accessOffsetDays:0,url:'',icon:null};
+  const opt=(o,x)=>o.map(([a,b])=>`<option value="${a}"${a===x?' selected':''}>${b}</option>`).join('');
+  panel.className='';panel.dataset.t='editor';
+  panel.innerHTML=`<form class="form" novalidate><div class="top"><h2 id="ptitle" tabindex="-1">${isNew?'Add a subscription':'Edit subscription'}</h2>${X}</div>
+  <div class="fields">
+   <div class="who"><span data-t="icon-preview" id="prev-icon" style="display:contents"></span><label class="f"><span>Service</span><input name="service" data-t="field-service" value="${esc(v.service)}" autocomplete="off" required></label><span class="hint" id="icon-hint" aria-live="polite"></span></div>
+   ${isNew?'':`<fieldset data-t="field-status"><legend>Status</legend><div class="choice"><label data-t="status-active"><input type="radio" name="status" value="Active"${v.active?' checked':''}>Active</label><label data-t="status-cancelled"><input type="radio" name="status" value="Cancelled"${v.active?'':' checked'}>Cancelled</label></div></fieldset>
+   <p class="locked">While it is cancelled, only the service, its link and its icon can change. Set the status to Active to change the rest.</p>
+   <label class="f" id="end" hidden><span>End date</span><input name="end" readonly tabindex="-1"></label>`}
+   <label class="f less"><span>Cost in euros</span><input class="money" name="cost" data-t="field-cost" data-lock inputmode="decimal" value="${s?num(p.cost).toFixed(2):''}" required></label>
+   <label class="f more"><span>Paid with</span><select name="method" data-lock>${opt(owner().paymentMethods.map(m=>[m,m]),p.paymentMethod)}</select></label>
+   <fieldset data-lock><legend>Category</legend><div class="choice">${['Essential','Entertainment','Professional'].map(c=>`<label><input type="radio" name="category" value="${c}"${c===v.category?' checked':''}>${c}</label>`).join('')}</div></fieldset>
+   <label class="f half"><span>Original charge date</span><input type="date" name="start" data-lock value="${v.startDate}" required></label>
+   <fieldset class="half" data-lock><legend>Charged every</legend><div class="every"><input name="n" type="number" min="1" inputmode="numeric" aria-label="Interval" value="${v.billingInterval}"><select name="period" aria-label="Period">${opt([['day','days'],['week','weeks'],['month','months'],['year','years']],v.billingPeriod)}</select></div></fieldset>
+   <label class="f"><span>Access offset in days</span><input name="offset" type="number" inputmode="numeric" data-lock value="${v.accessOffsetDays}"><span class="hint">Days between the charge and the date on the calendar. Use a minus for earlier.</span></label>
+   <p class="coming" id="coming" aria-live="polite"></p>
+   <label class="f"><span>Service link</span><input name="url" type="url" inputmode="url" value="${esc(v.url||'')}"></label>
+   <label class="f"><span>Icon link</span><input name="image" type="url" inputmode="url" data-t="field-icon-link" value="${esc(p.imageUrl||'')}"><span class="hint">Used instead of the icon found by name.</span></label>
+   <p class="err" id="ferr" role="alert" hidden></p>
+  </div><div class="foot" id="foot"></div></form>`;
+  const f=$('form',panel), E=f.elements;
+  const foot=ask=>{$('#foot').innerHTML=ask?`<p>Delete ${esc(s.service)} for good?</p><button type="button" class="btn plain" id="keep">Keep</button><button type="button" class="btn solid danger" data-t="delete-confirm">Delete</button>`
+    :`${isNew?'':`<button type="button" class="btn plain danger" style="margin-left:-.75rem" data-t="editor-delete">Delete</button>`}<button class="btn solid push" data-t="editor-save">${isNew?'Add':'Save changes'}</button>`;
+    if(ask)$('#keep').onclick=()=>{foot();$('[data-t=editor-delete]').focus()}};
+  const draft=()=>({service:E.service.value.trim(),category:E.category.value,active:isNew||E.status.value==='Active',startDate:E.start.value,billingInterval:+E.n.value,billingPeriod:E.period.value,accessOffsetDays:Math.trunc(+E.offset.value)||0,url:E.url.value.trim()||null});
+  function icon(){const link=E.image.value.trim(), n=E.service.value.trim(), k=n.toLowerCase();
+    if(link)return{icon:s?.iconIsCustom&&link===p.imageUrl?s.icon:link,custom:true,msg:'Icon from your link.'};
+    if(found[k])return{icon:found[k],msg:`Icon found for ${n}.`};
+    if(['notion','dropbox'].includes(k))return{icon:null,msg:`Icon found for ${n}.`};
+    return{icon:null,msg:n?'No icon found for this name, so its letters are used.':'An icon is looked up from the name.'}}
+  function sync(ev){
+    const d=draft(), i=icon(), off=!d.active;
+    $('#prev-icon').innerHTML=stick({service:d.service,icon:i.icon}); $('#icon-hint').textContent=i.msg;
+    const img=$('#prev-icon img');if(img)img.onerror=()=>{$('#prev-icon').innerHTML=stick({service:d.service});$('#icon-hint').textContent='That icon link does not load, so letters are used.'};
+    f.classList.toggle('is-cancelled',off);
+    f.querySelectorAll('[data-lock]').forEach(e=>e.disabled=off);
+    if(!isNew){$('#end').hidden=!off;d.endDate=off?(s.active?endFor(s):s.endDate):null;E.end.value=off?long(d.endDate):''}
+    const ok=d.startDate&&d.billingInterval>0, up=ok&&!off?access(d,today,'2046-01-01').slice(0,3):[];
+    $('#coming').hidden=off;$('#coming').textContent=up.length?renews(up):'';
+    if(ok&&(!isNew||d.service||ev))ring({...d},!ev&&!isNew)}
+  f.oninput=sync;
+  f.onsubmit=e=>{e.preventDefault();const d=draft(),bad=(m,x)=>{$('#ferr').hidden=false;$('#ferr').textContent=m;x.focus()};
+    if(!d.service)return bad('Enter the name of the service.',E.service);
+    const c=+E.cost.value.replace(',','.');
+    if(d.active){if(!(c>0))return bad('Enter the cost as a number, such as 9.50.',E.cost);if(!d.startDate)return bad('Choose the original charge date.',E.start);if(!(d.billingInterval>=1)||d.billingInterval%1)return bad('The interval must be 1 or more.',E.n)}
+    const i=icon(), wasActive=s?.active;let t=s;
+    if(isNew){t={id:Math.max(0,...S.subscriptions.map(x=>x.id))+1};S.subscriptions.push(t);owner().subscriptions[t.id]={}}
+    if(d.active)Object.assign(t,d,{endDate:null});
+    else{Object.assign(t,{service:d.service,url:d.url});if(wasActive)Object.assign(t,{active:false,endDate:endFor(t),nextDate:null})}
+    Object.assign(t,{letters:letters(d.service),icon:i.icon,iconIsCustom:!!i.custom});
+    const pr=priv(t);if(d.active){pr.cost=euro(c);pr.paymentMethod=E.method.value}pr.imageUrl=E.image.value.trim();
+    recount();picked=null;panel.close();$('#say').textContent=isNew?`${t.service} added.`:`${t.service} saved.`};
+  panel.onclick=e=>{const t=e.target.closest('[data-t]')?.dataset.t;
+    if(t==='editor-delete')foot(true),$('#keep').focus();
+    if(t==='delete-confirm'){S.subscriptions=S.subscriptions.filter(x=>x!==s);delete owner().subscriptions[s.id];recount();picked=null;panel.close();$('#say').textContent=`${s.service} deleted.`}};
+  foot(del);if(!panel.open)panel.showModal();sync();
+  if(isNew)E.service.focus();else if(del)$('#keep').focus();else $('#ptitle').focus()}
+
+function openSub(id,del){const s=S.subscriptions.find(x=>x.id==id);if(s)owner()?editor(s,del):details(s)}
+function openLogin(){$('#wrong').hidden=true;$('#wrong').textContent='';$('#login form').reset();$('#login').showModal();$('[data-t=login-input]').focus()}
+$('#login form').onsubmit=e=>{e.preventDefault();const i=$('[data-t=login-input]');
+  if(i.value!=='subs'){$('#wrong').hidden=false;$('#wrong').textContent='Wrong passphrase. Try again.';i.setAttribute('aria-invalid','true');i.select();i.focus();return}
+  i.removeAttribute('aria-invalid');i.value='';S=saved||SUBS.view('owner');$('#login').close();draw()};
+
+for(const d of [panel,$('#login')])d.addEventListener('mousedown',e=>{if(e.target!==d)return;const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close()});
+const menu=o=>{const t=$('#tools');if(!t)return;t.classList.toggle('open',o);$('.menu').setAttribute('aria-expanded',o)};
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-t],[data-day]'), t=b?.dataset.t;
+  if(!e.target.closest('.menu,#tools'))menu(false);
+  if(b?.dataset.day){const d=b.dataset.day;picked=picked===d?null:d;drawPage();drawList();$(`[data-day="${d}"]`)?.focus({preventScroll:true});
+    if(picked)$('#groups').firstElementChild.scrollIntoView({block:'nearest',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});return}
+  if(t==='menu')menu(!$('#tools').classList.contains('open'));
+  if(t==='row')openSub(b.dataset.id);
+  if(t==='add')editor();
+  if(t==='editor-close'||t==='details-close')panel.close();
+  if(t==='login-open')openLogin();
+  if(t==='logout'){saved=structuredClone(S);S.owner=null;picked=null;draw();scrollTo(0,0)}
+  if(t==='calendar-copy'){try{await navigator.clipboard.writeText(owner().calendarFeedUrl);b.textContent='Link copied'}catch{b.textContent='Could not copy'}setTimeout(()=>{b.textContent='Copy calendar link'},2500)}
+});
+document.addEventListener('keydown',e=>{if(document.querySelector('dialog[open]')||e.metaKey||e.ctrlKey||e.altKey||e.target.closest('input,select'))return;
+  if(e.key==='Escape'){menu(false);if(picked){picked=null;drawPage();drawList()}}
+  if(e.key==='ArrowLeft')go(-1);if(e.key==='ArrowRight')go(1)});
+$('#prev').onclick=()=>go(-1);$('#next').onclick=()=>go(1);$('#now').onclick=()=>go(today.slice(0,7));
+$('#sort').onchange=e=>{sort=e.target.value;drawList()};$('#filter').onchange=e=>{filter=e.target.value;drawList()};
+let tx=null,ty;const pg=$('#pages');
+pg.addEventListener('touchstart',e=>{tx=e.touches[0].clientX;ty=e.touches[0].clientY},{passive:true});
+pg.addEventListener('touchend',e=>{const x=e.changedTouches[0].clientX-tx,y=e.changedTouches[0].clientY-ty;if(Math.abs(x)>50&&Math.abs(x)>2*Math.abs(y))go(x<0?1:-1)},{passive:true});
+// Pointing at a subscription circles its days on the sheet.
+const g=$('#groups');let over=null;
+const point=id=>{if(id===over||panel.open||!wide())return;over=id;ringed=id?S.subscriptions.find(s=>s.id==id):null;const a=document.activeElement?.dataset?.day;drawPage();if(a)$(`[data-day="${a}"]`)?.focus({preventScroll:true})};
+g.addEventListener('mouseover',e=>point(e.target.closest('.row')?.dataset.id||null));g.addEventListener('mouseleave',()=>point(null));
+
+draw();
+const scr=q.get('screen');
+if(scr==='login'&&!owner())openLogin();
+if(scr==='add'&&owner())editor();
+if((scr==='edit'||scr==='delete')&&owner())openSub(q.get('id'),scr==='delete');
+</script>
+</body>
+</html>
