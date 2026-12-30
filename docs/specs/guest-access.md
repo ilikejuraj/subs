@@ -81,10 +81,17 @@ Nine existing tests need changes. Some expect `/` to redirect, and others read t
 
 - One known price reveals the approximate scale. If Netflix costs 13.99€ and is 9% of spending, the total is roughly 155€ a month. You accepted this. Whole percents keep it approximate.
 - A subscription that has not started yet shows its first charge, which is its start date.
-- One known price and the percents give the other prices within about ±12%. Somebody who saves the page after each change of the list gets closer. In a simulation it was about ±2% after 15 changes.
+- One known price and the percents give the other prices within about ±12%. Somebody who saves the page after each change of the list gets closer. In a simulation it was about ±2% after 15 changes. You accepted this too.
 - A login cookie that was copied before the logout still works for up to 31 days after the login, because the server keeps no list of logins. A new `SECRET_KEY` ends every login at once.
-- Without JavaScript, the browser keeps a rejected subscription form, or a passphrase sent from an expired page. After a logout, Back and Reload send it to the server again, and the browser's developer tools show what was typed.
 - The page now queries the database for every visitor. Today a visitor without a login never reaches the database.
+
+## What stays in the owner's browser after a logout
+
+Guest access protects against people on other machines. Somebody who holds the owner's unlocked device is not part of it. You accepted these limits:
+
+- Safari's engine keeps a picture of each page and shows it during a swipe back, so amounts are visible for a moment. This was seen in WebKit on a Mac, and not tried in the Safari app or on an iPhone. `no-store`, `Clear-Site-Data`, and hiding the page when it unloads did not help.
+- The browser can keep a sent form when JavaScript is off, or when the answer is not a page of the app, such as an error 500. Back and Reload can send it to the server again, and the developer tools show what was typed, also a passphrase.
+- The clipboard keeps a copied calendar link.
 
 ## Rejected
 

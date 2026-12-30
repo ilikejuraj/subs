@@ -33,8 +33,8 @@ Every PR must pass the `check` job. The boxes below come on top of it. Tick a bo
 | 3 | Merged | [#11](https://github.com/ilikejuraj/subs/pull/11) |
 | 4 | Merged | [#12](https://github.com/ilikejuraj/subs/pull/12) |
 | 4b | Merged | [#13](https://github.com/ilikejuraj/subs/pull/13) |
-| 5 | In review | [#14](https://github.com/ilikejuraj/subs/pull/14) |
-| 6 | Not started | |
+| 5 | Merged | [#14](https://github.com/ilikejuraj/subs/pull/14) |
+| 6 | In review | [#15](https://github.com/ilikejuraj/subs/pull/15) |
 | 7 | Not started | |
 | 8 | Not started | |
 
@@ -148,17 +148,18 @@ Spec: [guest-access.md](specs/guest-access.md).
 
 Files: `src/subs/__init__.py`, `dashboard_page.py`, `blueprints/auth.py`, the templates, `assets/main.ts`, `tests/`, `.claude/skills/verify-subs/`, `CLAUDE.md`.
 
-- [ ] Make `subscriptions.index` public. Pass `owner=None` to guests. Move login into the navbar and keep `POST /login`.
-- [ ] Remove the separate login page.
-- [ ] Change how `control-subs doctor` tells whether the browser is logged in, because guests now get the page too.
-- [ ] Send `Cache-Control: no-store` to the owner and `X-Robots-Tag: noindex` to everyone.
-- [ ] An agent that did not write the code tries to find a leak, and finds none. It looks for amounts, payment methods, the calendar link, and ways to change data.
-- [ ] **Unit.** Add the four tests from the spec. Break the code on purpose in the four listed ways, and see each one fail.
-- [ ] **Live.** As a guest, save the full HTML and every response. Search them for each seeded cost, payment method, and the token. Nothing matches.
-- [ ] **Live.** Rows do not react to a guest's pointer or tap. The page looks finished without amounts.
-- [ ] **Live.** Log in with a wrong and a right passphrase, then log out and press Back. No amount appears. Repeat it in Playwright's WebKit. The owner repeats it in Safari after the deploy.
+- [x] Make `subscriptions.index` public. Pass `owner=None` to guests. Move login into the navbar and keep `POST /login`.
+- [x] Remove the separate login page.
+- [x] Change how `control-subs doctor` tells whether the browser is logged in, because guests now get the page too.
+- [x] Send `Cache-Control: no-store` to the owner and `X-Robots-Tag: noindex` to everyone.
+- [x] An agent that did not write the code tries to find a leak, and finds none. It looks for amounts, payment methods, the calendar link, and ways to change data.
+- [x] **Unit.** Add the four tests from the spec. Break the code on purpose in the four listed ways, and see each one fail.
+- [x] **Live.** As a guest, save the full HTML and every response. Search them for each seeded cost, payment method, and the token. Nothing matches.
+- [x] **Live.** Rows do not react to a guest's pointer or tap. The page looks finished without amounts.
+- [x] **Live.** Log in with a wrong and a right passphrase, then log out and press Back. No amount appears. Repeat it in Playwright's WebKit.
+- [ ] **Live, by the owner, after the deploy.** Check what guests see, and repeat the logout test in Safari.
 - [ ] **Live, in production.** Confirm that the Vercel Firewall still limits `POST /login`.
-- [ ] **Perf.** The guest page is not slower than the owner page.
+- [x] **Perf.** The guest page is not slower than the owner page.
 
 ## PR 7: drop-link
 
