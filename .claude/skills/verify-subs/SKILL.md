@@ -51,7 +51,7 @@ Page state persists between commands. Each command exits 1 on failure and prints
 
 ```bash
 $S login                                                  # through the real login form
-$S goto /                                                 # also: back, press Escape
+$S goto /                                                 # also: back, forward, reload, press Escape
 $S check --text '44.57€ a month'                          # or --absent, --disabled, --value V
 $S click --role link --name Netflix --loose               # exact name or text unless --loose
 $S fill --label "Cost in €" --value 9.99
@@ -68,7 +68,7 @@ $S feed                                                   # fetch the calendar w
 $S sql "SELECT service, active, end_date FROM subscriptions"   # read-only session
 ```
 
-Targets are `--role`/`--name`, `--label`, `--text` or `--css`, optionally scoped with `--within`. Open a subscription with `--role link --loose`, because its link also contains the category and the cost. Use `--then-text` for notifications: they disappear after 3 seconds. `resize`, `theme` and `javascript` last until they are changed or the instance is cleaned up.
+Targets are `--role`/`--name`, `--label`, `--text` or `--css`, optionally scoped with `--within`. Open a subscription with `--role link --loose`, because its link also contains the category and the cost. Use `--then-text` for notifications: they disappear after 3 seconds, and errors after 6. `resize`, `theme` and `javascript` last until they are changed or the instance is cleaned up.
 
 Pick recipes from [the feature map](features/README.md).
 
@@ -80,7 +80,7 @@ $S feed --save feed-after    # feed-after.ics
 $S sql "SELECT ..." --save row-after
 ```
 
-Files go to `tmp/verify-subs/<timestamp>/` in the repo (gitignored). `transcript.log` there records every command with its output and exit code.
+Files go to `tmp/verify-subs/<timestamp>/` in the repo (gitignored). `transcript.log` there records every command that reached the instance, with its output and exit code. The `.png` shows only the visible part of the page, and the `.aria.txt` covers all of it. The files contain the calendar token of this launch, which is worthless after `cleanup`.
 
 A proof must:
 
@@ -89,7 +89,7 @@ A proof must:
 - confirm mutations a second way, with `sql` after the UI reports success, and `feed` when dates or status changed;
 - mock nothing. No external service is involved.
 
-Not covered here: Safari, touch, production asset URLs, secure cookies, the Vercel build, and the Vercel Firewall login limit. Report those as unverified.
+Not covered here: Safari, touch, a copy that the browser blocks (every command grants the clipboard permission), production asset URLs, secure cookies, the Vercel build, and the Vercel Firewall login limit. Report those as unverified.
 
 ## Cleanup
 

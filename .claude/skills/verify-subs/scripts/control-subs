@@ -484,6 +484,19 @@ def back(page: Page, args: argparse.Namespace) -> None:
 
 
 @drive
+def forward(page: Page, args: argparse.Namespace) -> None:
+    page.evaluate("history.forward()")
+    page.wait_for_timeout(200)
+    settle(page, args)
+
+
+@drive
+def reload(page: Page, args: argparse.Namespace) -> None:
+    page.reload()
+    settle(page, args)
+
+
+@drive
 def click(page: Page, args: argparse.Namespace) -> None:
     find(page, args).click()
     settle(page, args)
@@ -620,6 +633,8 @@ def parse() -> argparse.Namespace:
     add("login", login)
     add("goto", goto, then).add_argument("path")
     add("back", back, then)
+    add("forward", forward, then)
+    add("reload", reload, then)
     add("click", click, target, then)
     add("fill", fill, target).add_argument("--value", required=True)
     add("select", select, target).add_argument("--value", required=True)
