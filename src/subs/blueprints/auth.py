@@ -1,4 +1,4 @@
-from typing import cast
+from typing import Any, cast
 
 from flask import (
     Blueprint,
@@ -33,7 +33,12 @@ def login() -> Response | str:
             remember_login(response)
             return response
 
-        cast(list[str], form.passphrase.errors).append("Wrong passphrase. Try again.")
+        # Safari sends the form again when its answer is reloaded, so the answer must not be a page.
+        session["wrong_passphrase"] = True
+        return redirect(url_for("auth.login"))
+
+    if session.pop("wrong_passphrase", False):
+        cast(Any, form.passphrase).errors = ["Wrong passphrase. Try again."]
 
     return render_dashboard(login_form=form)
 

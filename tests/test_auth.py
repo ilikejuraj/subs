@@ -39,10 +39,12 @@ def test_rejected_login_keeps_editor_private(app: Flask, repository: Repository)
 
     response = client.post("/login", data={"passphrase": "wrong"})
 
-    assert response.status_code == 200
-    page = read_page(response)
+    assert response.status_code == 302  # A page would keep the mistyped passphrase, and Reload would send it again.
+    assert response.headers["Location"] == "/login"
+    page = read_page(client.get("/login"))
     assert page.find("p", id="passphrase-error").text == "Wrong passphrase. Try again."
     assert page.find("input", id="passphrase").value == ""
+    assert "Wrong passphrase" not in client.get("/login").text
     assert client.get("/subscriptions/add").status_code == 302
     assert client.get_cookie("login") is None
 
@@ -150,7 +152,7 @@ def test_browsers_never_store_an_answer_to_the_owner(
         ("GET", "/", 200),
         ("GET", "/?sort=cost", 200),
         ("GET", "/login", 200),
-        ("POST", "/login", 200),
+        ("POST", "/login", 302),
         ("POST", "/logout", 302),
         ("GET", "/subscriptions/1", 302),
         ("GET", "/nothing", 404),

@@ -54,7 +54,7 @@ The real `PublicRow` also needs the schedule, the access date for the note, the 
 
 - Keep the path `POST /login`. The Vercel Firewall rate limit matches it.
 - `GET /login` renders the guest dashboard with the login form open. Redirects land there, and the navbar link works without JavaScript.
-- A wrong passphrase renders the same page with the error in the form.
+- A wrong passphrase redirects to `/login`, which shows the error in the form. The browser then has no page that would send the mistyped passphrase again.
 - Login and logout redirect to `/`.
 - Logout needs no CSRF token. The token of a page expires after an hour, and "Log out" must work on an older page. Another site can therefore log you out, and nothing else.
 
@@ -83,6 +83,7 @@ Nine existing tests need changes. Some expect `/` to redirect, and others read t
 - A subscription that has not started yet shows its first charge, which is its start date.
 - One known price and the percents give the other prices within about ±12%. Somebody who saves the page after each change of the list gets closer. In a simulation it was about ±2% after 15 changes.
 - A login cookie that was copied before the logout still works for up to 31 days after the login, because the server keeps no list of logins. A new `SECRET_KEY` ends every login at once.
+- Without JavaScript, the browser keeps a rejected subscription form, or a passphrase sent from an expired page. After a logout, Back and Reload send it to the server again, and the browser's developer tools show what was typed.
 - The page now queries the database for every visitor. Today a visitor without a login never reaches the database.
 
 ## Rejected

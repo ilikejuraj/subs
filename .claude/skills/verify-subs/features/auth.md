@@ -48,6 +48,7 @@ Preconditions:
   - `$S fill --label Passphrase --value wrong`
   - `$S click --role button --name "Log in" --then-text "Wrong passphrase. Try again."`
   - `$S proof auth-reject`: the page is still the one for guests.
+  - `$S reload`, then `$S check --text "Wrong passphrase. Try again." --absent`: the browser did not send the passphrase again.
 - **Log in.** Run `$S login`. It fills the same form and ends `at: /`. Run `$S check --text '44.57€ a month'`, then `$S doctor`: it says `logged in`.
 - **Skip login when logged in.** Run `$S goto /login`. It ends `at: /`.
 - **Log out.** Run `$S click --role button --name "Log out" --then-text "Logged out"` and `$S proof auth-logout`. It ends `at: /`. Run `$S check --css 'body:not(:has-text("€"))'`, then `$S doctor`: it says `logged out`.

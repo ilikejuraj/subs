@@ -34,7 +34,7 @@ Facts found while planning the overhaul that the code does not make obvious. `CL
 - Playwright's WebKit never restores a page on Back, and Playwright starts Chromium with `--disable-back-forward-cache`. A Back test there passes without testing anything. Remove that flag, and use a `WKWebView` for Safari.
 - WebKit cancels a running `fetch` as soon as a form is sent. A script that sends a form after a `fetch` must expect a second submit while it waits.
 - iOS zooms the page when a focused input has text under 16 px.
-- Safari repeats a POST when a page that answered one is reloaded, even after `history.replaceState` changed its address. A form must therefore post to an address that can also be opened.
+- **Browsers keep a sent form with the page that answered it.** Back or Reload sends it again, also after a logout. `history.replaceState` in `main.ts` makes Chromium forget the form. In macOS WebKit 27.3, Back, Forward, and Reload after them then load the address without the form. Reload directly on the answer still sends the form again in WebKit. `POST /login` therefore answers a wrong passphrase with a redirect. A rejected subscription form still answers with a page, so it must post to an address that can also be opened.
 - A dialog's `close` event arrives a few milliseconds after `close()`. By then the address can already belong to the next editor.
 - A hover tint of `--day-ink` works on black and near-white. On a mid-tone logo color the text becomes hard to read, so `--lift` in `app.css` moves the header and the editor away from their text color instead.
 - Many service icons are black on transparent. Put icons on a light tile in dark mode.

@@ -5,6 +5,9 @@ import { initEditor } from "./editor";
 import { initLogin } from "./login";
 import { notify, showServerNotification } from "./notify";
 
+// The browser keeps a sent form with its page, and Back or Reload would send it again, even after a logout.
+history.replaceState(history.state, "", location.href);
+
 const editor = find("#subscription-editor", HTMLDialogElement);
 if (editor) initEditor(editor);
 

@@ -94,7 +94,7 @@ def _answers_to_a_guest(client: FlaskClient) -> Iterator[TestResponse]:
     for path in ("/", "/?sort=cost", "/?sort=name", "/login"):
         yield client.get(path)
     for data in ({"passphrase": "wrong"}, {}):
-        yield client.post("/login", data=data)
+        yield client.post("/login", data=data, follow_redirects=True)
     for path in ("/subscriptions/1", "/subscriptions/add", "/subscriptions/preview?id=1"):
         yield client.get(path, follow_redirects=True)
     for path in ("/subscriptions/1", "/subscriptions/add", "/subscriptions/1/remove", "/logout"):
@@ -292,7 +292,10 @@ def test_login_address_is_the_guest_page_with_the_form_open(
     app: Flask, filled: Repository, passphrase: str | None
 ) -> None:
     client = app.test_client()
-    response = client.get("/login") if passphrase is None else client.post("/login", data={"passphrase": passphrase})
+    if passphrase is None:
+        response = client.get("/login")
+    else:
+        response = client.post("/login", data={"passphrase": passphrase}, follow_redirects=True)
 
     page = read_page(response)
     assert "hidden" not in page.find("form").attributes
