@@ -115,13 +115,13 @@ A very dark logo is one whose red, green, and blue values are all below 48. It k
 - Skip the lookup when the name and the icon field did not change.
 - Stop after 3 seconds in total. A match by name took 0.2 seconds at the median, and no match took 0.9 seconds. The slowest took 1.7 seconds.
 - Accept only image content types, and at most 200 KB.
-- Request only `http` and `https` addresses. Only the owner can start a lookup, so private addresses are not blocked. This is a choice, not an oversight.
+- Request only `http` and `https` addresses. Only the owner can start a lookup, so private addresses are not blocked. This is a choice, not an oversight. A save needs a CSRF token and the [preview](#editor-preview) needs a header, because another website can send the owner's browser to an address of Subs.
 - Send only the service name or the website.
 - Render every icon on a light tile in both themes. GitHub, Apple, Notion, and Vercel are black on transparent and disappear on a dark background.
 
 ## Editor preview
 
-The editor asks `GET /subscriptions/preview`, which [frontend.md](frontend.md#the-editor-preview) describes. This work adds the icon and the header colors to its answer. Python stays the only place that knows the letter rule and the color rule.
+The editor asks `GET /subscriptions/preview`, which [frontend.md](frontend.md#the-editor-preview) describes. This work adds the icon and the header colors to its answer. The server looks an icon up only when the request has the header `Look-Up-Icon`. A link, a form or an image on another website cannot send a header, and a script there needs a CORS permission that Subs never gives. Python stays the only place that knows the letter rule and the color rule.
 
 ## Existing subscriptions
 

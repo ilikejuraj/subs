@@ -75,8 +75,7 @@ const askForPreview = async (
     const value = values.get(name);
     if (typeof value === "string") url.searchParams.set(name, value);
   }
-  if (lookUpIcon) url.searchParams.set("look_up_icon", "1");
-  const preview: unknown = await fetch(url, { signal })
+  const preview: unknown = await fetch(url, { signal, headers: lookUpIcon ? { "Look-Up-Icon": "1" } : {} })
     .then((response) => (response.ok && !response.redirected ? response.json() : null))
     .catch(() => null);
   return isPreview(preview) ? preview : null;

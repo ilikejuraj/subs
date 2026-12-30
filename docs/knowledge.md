@@ -31,6 +31,7 @@ Facts found while planning the overhaul that the code does not make obvious. `CL
 - `<input type="date">` accepts only `YYYY-MM-DD` as its value. Any other format becomes an empty field, and the server then reports a missing date.
 - **`no-store` keeps pages out of Back, but only over HTTPS in Safari.** Checked with macOS WebKit 27.3 and Chromium 161. Without the header, both show the amounts again after logging out and going back. With it, WebKit loads the page again over HTTPS and still restores it over HTTP. Chromium keeps the page over HTTPS and drops it when a login or a logout changes an `HttpOnly` cookie. A test on `http://localhost` therefore shows amounts in Safari that production does not.
 - **Chromium restores typed text on Back, also in a password field.** Without `no-store`, the login form still held the passphrase after a login and a logout. WebKit restored the same page with an empty field.
+- While a Playwright context has a route, Playwright answers Chromium's CORS preflights itself and allows everything. Remove the routes before you test what another website can send.
 - Playwright's WebKit never restores a page on Back, and Playwright starts Chromium with `--disable-back-forward-cache`. A Back test there passes without testing anything. Remove that flag, and use a `WKWebView` for Safari.
 - WebKit cancels a running `fetch` as soon as a form is sent. A script that sends a form after a `fetch` must expect a second submit while it waits.
 - iOS zooms the page when a focused input has text under 16 px.
